@@ -87,7 +87,7 @@ Use the **executor** for what the command acts on (it differs from the sender un
 
 ## Threading
 
-A handler runs on the region of whoever typed the command, or on the global region for the console. It may only touch its own sender directly. To act on another player, a location, world state or a file, follow [Folia threading](Folia-threading); `ReloadCommand` is a complete example of doing blocking work and reporting back.
+A handler runs on the region of whoever typed the command, or on the global region for the console. It may only touch its own sender directly. To act on another player, a location, world state or a file, follow [Scheduling](Scheduling); `ReloadCommand` is a complete example of doing blocking work and reporting back.
 
 ## Built-in subcommands
 

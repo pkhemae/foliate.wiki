@@ -61,4 +61,4 @@ dev.foliate
 
 Dependencies are passed through constructors. There are no static singletons and no injection framework: `FoliatePlugin#start` is the one place that shows what depends on what.
 
-Next: [Folia threading](Folia-threading).
+Next: [Scheduling](Scheduling).

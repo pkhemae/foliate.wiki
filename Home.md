@@ -1,13 +1,11 @@
 # Foliate
 
-Foliate is a starting point for Minecraft plugins that run on [Folia](https://github.com/PaperMC/Folia), the fork of Paper where regions of the world tick in parallel. It targets Minecraft 26.2 and Java 25, and the same jar runs on Paper.
-
-Folia has no main thread, which breaks most of what plugin developers take for granted. Foliate gives you the parts every plugin needs, already written the way Folia requires.
+Foliate is a template for Minecraft plugins that run on [Folia](https://github.com/PaperMC/Folia). It targets Minecraft 26.2 and Java 25, and the same jar runs on Paper. These pages describe what the template provides and how to use it; for how Folia itself works, see the official [Folia overview](https://docs.papermc.io/folia/reference/overview/).
 
 ## Start here
 
 1. [Getting started](Getting-started): build it, run it on a test server.
-2. [Folia threading](Folia-threading): the three rules everything else follows from.
+2. [Scheduling](Scheduling): how to run work on the right thread.
 3. [Making it yours](Making-it-yours): rename the template and remove what you do not need.
 
 ## Guides

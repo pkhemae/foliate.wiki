@@ -2,7 +2,7 @@
 
 - [Home](Home)
 - [Getting started](Getting-started)
-- [Folia threading](Folia-threading)
+- [Scheduling](Scheduling)
 - [Making it yours](Making-it-yours)
 
 **Guides**
