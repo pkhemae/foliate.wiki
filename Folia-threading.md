@@ -19,6 +19,8 @@ Everything goes through `Schedulers`. Pick the context that owns what you touch:
 
 A command runs on the region of whoever typed it. That thread owns the sender and nothing else.
 
+In the snippets below, `reply` is the helper shown further down, and `cause(error)` unwraps a `CompletionException` to the exception inside it.
+
 **Another player.** They may be in a region another thread is ticking right now.
 
 ```java

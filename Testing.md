@@ -19,6 +19,7 @@ Code that schedules depends on the `Schedulers` interface. In tests, give it `Ma
 ```java
 ManualSchedulers schedulers = new ManualSchedulers();
 SidebarModule sidebar = new SidebarModule(plugin, schedulers, config, messages, boards, check);
+sidebar.enable();
 
 server.addPlayer("Alex");
 schedulers.tick(1);
@@ -53,7 +54,7 @@ starts a real Folia server, lets the plugin test itself, stops the server, and f
 
 CI runs it on every pull request, with and without the optional plugins. `./gradlew runServer -PselfTest=true` does the same on Paper.
 
-It needs the Minecraft EULA accepted like any other run. CI passes `-PacceptEula=true` instead of editing `run/eula.txt`; remove the smoke-test job from `.github/workflows/build.yml` if you do not agree to the EULA.
+It needs the Minecraft EULA accepted like any other run. The build and release workflows pass `-PacceptEula=true` instead of editing `run/eula.txt`; remove those steps from `.github/workflows/` if you do not agree to the EULA.
 
 ### Extend it
 

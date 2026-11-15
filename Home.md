@@ -28,4 +28,4 @@ Folia has no main thread, which breaks most of what plugin developers take for g
 
 ## What has not been verified
 
-The smoke test passes on a real Folia 26.2 server, with and without the optional plugins, and on Paper 26.2. Nothing so far has connected a player, so these rest on unit tests only: the sidebar actually drawing (FastBoard does not officially support Folia), a menu opening, the login and quit flow of the player data, and messages shown in a player's own language. MySQL and MariaDB were not exercised either, only SQLite.
+CI runs the smoke test on a real Folia 26.2 server, with and without the optional plugins; it was also run by hand on Paper 26.2. Nothing so far has connected a player, so these rest on unit tests only: the sidebar actually drawing (FastBoard does not officially support Folia), a menu opening, the login and quit flow of the player data, and messages shown in a player's own language. MySQL and MariaDB were not exercised either, only SQLite.

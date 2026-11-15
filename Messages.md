@@ -38,9 +38,9 @@ For a key, in order: the viewer's locale (`fr_CA`), its language (`fr`), the `de
 ## The language files belong to the administrator
 
 - The built-in files are copied once, on first start.
-- Adding `lang/de.yml` adds German. Deleting a file removes that language.
+- Adding `lang/de.yml` adds German. Deleting a file removes that language. The file of the `default-locale` must stay: without it the plugin does not start.
 - A file whose name is not a locale (`backup.yml`) is ignored with a warning.
-- A broken file is skipped at startup and refuses a reload.
+- A broken file is skipped at startup and refuses a reload. If it is the `default-locale` file, the plugin does not start.
 
 ## Shared tags
 

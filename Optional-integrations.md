@@ -4,7 +4,17 @@ An integration with another plugin is a **hook**: a module that only exists when
 
 ## Add a hook
 
-**1. Declare the dependency** in `build.gradle.kts`: the plugin in `softDepend`, its API as `compileOnly`.
+**1. Declare the dependency.** Add the API's version and coordinates to `gradle/libs.versions.toml`:
+
+```toml
+[versions]
+luckperms = "5.5"
+
+[libraries]
+luckperms-api = { module = "net.luckperms:api", version.ref = "luckperms" }
+```
+
+Then, in `build.gradle.kts`, add the plugin to `softDepend` and its API as `compileOnly`. If the API is not on Maven Central, add its repository to the `repositories` block as well.
 
 ```kotlin
 softDepend = listOf("PlaceholderAPI", "zMenu", "LuckPerms")

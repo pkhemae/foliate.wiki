@@ -5,6 +5,12 @@ A module is a self-contained part of the plugin with a lifecycle. Everything in 
 ```java
 public final class GreetingModule implements Module {
 
+    private final MessageService messages;
+
+    public GreetingModule(MessageService messages) {
+        this.messages = messages;
+    }
+
     @Override
     public String name() {
         return "greeting"; // shown in logs and in /foliate info

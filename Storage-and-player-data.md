@@ -25,10 +25,12 @@ Queries block, so they never run on a tick thread. `submit` runs them on dedicat
 
 ```java
 database.submit(connection -> {
-    try (PreparedStatement select = connection.prepareStatement("SELECT ...")) {
-        // ...
+    try (PreparedStatement count = connection.prepareStatement("SELECT COUNT(*) FROM foliate_profiles");
+            ResultSet rows = count.executeQuery()) {
+        rows.next();
+        return rows.getInt(1);
     }
-}).thenAccept(result -> /* ... */);
+}).thenAccept(total -> /* ... */);
 ```
 
 These are the plugin's own threads rather than the server's async scheduler for one reason: the scheduler is unavailable while the plugin shuts down, and these threads let `disable()` wait for the writes still in flight.

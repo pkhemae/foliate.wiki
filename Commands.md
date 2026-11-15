@@ -54,7 +54,9 @@ register("foliate.command.ping") {
 }
 ```
 
-Nothing else changes: who sees `/foliate` follows from the subcommands' own permissions.
+**4. Add its messages** to `lang/en.yml` and the other languages, here `command.ping`. A key missing from every language is shown as the key itself, with a warning in the console.
+
+Nothing else changes: who sees `/foliate` follows from the subcommands' own permissions, which `RootCommand` enforces on top of anything `build` requires. Two subcommands with the same name, or one whose `build` adds no handler, are refused at startup.
 
 ## Arguments
 

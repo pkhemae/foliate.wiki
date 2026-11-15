@@ -16,7 +16,7 @@ The release workflow then:
 
 A tag with a suffix, such as `v1.2.0-rc.1`, is published as a pre-release.
 
-`gradle.properties` keeps the next snapshot version: bump it after a release.
+Before tagging, move the entries under "Unreleased" in `CHANGELOG.md` to a section for the new version. `gradle.properties` keeps the next snapshot version: bump it after a release.
 
 ## The update check
 
@@ -35,4 +35,4 @@ Metrics stay off until you register your plugin on [bStats](https://bstats.org) 
 
 ## Dependency updates
 
-`renovate.json` configures [Renovate](https://docs.renovatebot.com/), once its GitHub app is installed on the repository. It keeps the Folia API on the Minecraft line you target: moving to another line is a change you make by hand, in `gradle/libs.versions.toml`, where everything tied to the Minecraft version is marked.
+`renovate.json` configures [Renovate](https://docs.renovatebot.com/), once its GitHub app is installed on the repository. It keeps the Folia API on the Minecraft line you target: moving to another line is a change you make by hand, in `gradle/libs.versions.toml`, where everything tied to the Minecraft version is marked. `renovate.json` itself names the line in `allowedVersions`: change it there too.
