@@ -1,0 +1,62 @@
+# Modules
+
+A module is a self-contained part of the plugin with a lifecycle. Everything in Foliate is one: the configuration, the messages, the database, the sidebar, each hook.
+
+```java
+public final class GreetingModule implements Module {
+
+    @Override
+    public String name() {
+        return "greeting"; // shown in logs and in /foliate info
+    }
+
+    @Override
+    public void enable() {
+        // register listeners, start timers
+    }
+
+    @Override
+    public void reload() {
+        // re-read what was loaded at startup
+    }
+
+    @Override
+    public void disable() {
+        // undo enable(); flush data
+    }
+}
+```
+
+Register it in `FoliatePlugin#start`, after the modules it depends on:
+
+```java
+modules.register(new GreetingModule(messages));
+```
+
+## The rules of the lifecycle
+
+| Method | Runs on | Notes |
+| --- | --- | --- |
+| `enable()` | the server startup thread | Throwing leaves this module off without affecting the others; `disable()` is then called to undo a partial start. |
+| `reload()` | the thread that asked, never a tick thread | May do blocking I/O. A failed reload must leave the previous state in place. |
+| `disable()` | the shutdown thread | Nothing can be scheduled any more. Do what is left synchronously, and do not touch the world. |
+
+Modules are enabled in registration order and disabled in reverse.
+
+## Required modules
+
+A module that returns `true` from `required()` stops the plugin when it fails to enable. The configuration and the messages are required.
+
+## Declining to run
+
+A module that has nothing to do in the current setup throws `ModuleSkippedException` from `enable()`. It is logged as information, not as an error:
+
+```java
+if (!config.get().sidebar().enabled()) {
+    throw new ModuleSkippedException("the sidebar is turned off in config.yml");
+}
+```
+
+## Reporting failures
+
+Throw a **checked** exception with a message an administrator can act on for a problem you anticipated, such as an invalid file: only its message is logged and shown. Anything unchecked is treated as a bug and logged with its stack trace.
