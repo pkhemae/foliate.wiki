@@ -1,0 +1,61 @@
+# Optional integrations
+
+An integration with another plugin is a **hook**: a module that only exists when the other plugin is installed, so the plugin runs the same without it. `PlaceholderApiHook` and `ZMenuHook` are the two examples.
+
+## Add a hook
+
+**1. Declare the dependency** in `build.gradle.kts`: the plugin in `softDepend`, its API as `compileOnly`.
+
+```kotlin
+softDepend = listOf("PlaceholderAPI", "zMenu", "LuckPerms")
+```
+
+```kotlin
+compileOnly(libs.luckperms.api)
+```
+
+**2. Write the hook** as a `Module` that implements only your own interfaces:
+
+```java
+public final class LuckPermsHook implements Module {
+
+    public static final String PLUGIN_NAME = "LuckPerms";
+
+    @Override
+    public String name() {
+        return "luckperms";
+    }
+
+    @Override
+    public void enable() {
+        // use the other plugin's API here
+    }
+}
+```
+
+**3. Register it through `hook`** in `FoliatePlugin#start`:
+
+```java
+hook(modules, LuckPermsHook.PLUGIN_NAME, () -> new LuckPermsHook());
+```
+
+`hook` creates it only when the other plugin is enabled, and leaves it out, with an error in the log, if it does not link against the installed version.
+
+## Why this shape
+
+No class of the other plugin may be loaded when it is absent. Two things guarantee it:
+
+- the hook is created inside the supplier, which only runs when the plugin is present;
+- the hook class itself extends nothing from the other plugin. Classes that must, such as a PlaceholderAPI expansion, stay behind it and are only created in `enable()`.
+
+## Let the rest of the plugin use it
+
+Give the feature an interface in `core`, as `Menus` is for zMenu, and pass the hook where it is needed. `hook` returns `null` when the plugin is absent.
+
+## On the test servers
+
+To have the other plugin on `runFolia` and required by the smoke test, add it to `testServerPlugins` and `expectedModules` in `build.gradle.kts`.
+
+## Libraries that are not plugins
+
+A library you bundle goes in `implementation(...)`. It is shaded into the jar and relocated under your own package automatically, so it cannot clash with the copy another plugin ships.

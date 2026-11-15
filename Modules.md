@@ -52,8 +52,8 @@ A module that returns `true` from `required()` stops the plugin when it fails to
 A module that has nothing to do in the current setup throws `ModuleSkippedException` from `enable()`. It is logged as information, not as an error:
 
 ```java
-if (!config.get().sidebar().enabled()) {
-    throw new ModuleSkippedException("the sidebar is turned off in config.yml");
+if (!config.get().storage().enabled()) {
+    throw new ModuleSkippedException("storage is turned off in config.yml");
 }
 ```
 
