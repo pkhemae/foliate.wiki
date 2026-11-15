@@ -20,6 +20,7 @@ It checks its inputs before touching anything, refuses to run with uncommitted c
 - the links in `README.md` and `CONTRIBUTING.md`, which now point to a wiki and an issue of your repository that do not exist yet;
 - `FoliatePlugin.BSTATS_PLUGIN_ID`, your id on bStats;
 - the table names, now `skylands_profiles` and `skylands_schema_history`: change them before your first release if you want others, because a migration that has shipped cannot be edited;
+- the logo, `assets/logo.svg`, which shows the Folia project's icon: replace it with your own, since it is not yours to use as your plugin's identity;
 - the README.
 
 ## Remove a feature you do not need
