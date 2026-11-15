@@ -41,24 +41,22 @@ Always check a change on Folia, not only with `./gradlew build`: Paper and the u
 ```
 dev.foliate
 ├── FoliatePlugin        the entry point: everything is created and wired here, by hand
-├── core/                infrastructure you keep
+├── PluginConfig         the content of config.yml, composed from the settings of each part
+├── core/                reusable infrastructure
 │   ├── scheduler/       Schedulers, TaskContext
 │   ├── module/          Module, ModuleManager
-│   ├── config/          PluginConfig (the content of config.yml), ConfigService
+│   ├── config/          ConfigService, which loads any settings class
 │   ├── message/         MessageService
-│   ├── storage/         Database, Migrations
+│   ├── storage/         Database, Migrations, StorageSettings
 │   ├── placeholder/     PlaceholderRegistry
 │   ├── menu/            Menus
 │   └── yaml/            Yaml, the one YAML dialect for the plugin's files
-├── command/             RootCommand and one class per subcommand
-├── hook/                optional integrations: placeholderapi, zmenu
-├── sidebar/             the scoreboard sidebar
-├── profile/             per-player data
-├── metrics/             bStats
-├── update/              the update check
+├── modules/             the features: sidebar, profile, metrics, update
+├── hooks/               integrations with other plugins: placeholderapi, zmenu
+├── commands/            RootCommand and one class per subcommand
 └── selftest/            what the smoke test runs
 ```
 
-Dependencies are passed through constructors. There are no static singletons and no injection framework: `FoliatePlugin#start` is the one place that shows what depends on what.
+Dependencies are passed through constructors. There are no static singletons and no injection framework: `FoliatePlugin#start` is the one place that shows what depends on what. See [Architecture](Architecture) for the rules behind this layout.
 
 Next: [Scheduling](Scheduling).

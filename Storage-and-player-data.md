@@ -37,10 +37,11 @@ These are the plugin's own threads rather than the server's async scheduler for 
 
 ## Change the schema
 
-Add a script to `src/main/resources/db/migration/` and its name to `Migrations.SCRIPTS`:
+Add a script to `src/main/resources/migrations/` and its name to the list `FoliatePlugin` gives to `Database`. The database itself knows no table: each part of the plugin that needs one declares its script, as `ProfileModule.MIGRATION` does.
 
 ```java
-private static final List<String> SCRIPTS = List.of("V1__create_profiles.sql", "V2__add_balance.sql");
+new Database(getDataPath(), () -> config.get().storage(),
+        List.of(ProfileModule.MIGRATION, "002_add_balance.sql"), getSLF4JLogger());
 ```
 
 Scripts run once, in order, and are recorded in a history table. Never edit a script that has shipped. Keep them portable across SQLite and MySQL, and keep each to one change: MySQL cannot roll back a script that fails halfway.

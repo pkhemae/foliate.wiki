@@ -6,7 +6,8 @@ Foliate is a template for Minecraft plugins that run on [Folia](https://github.c
 
 1. [Getting started](Getting-started): build it, run it on a test server.
 2. [Scheduling](Scheduling): how to run work on the right thread.
-3. [Making it yours](Making-it-yours): rename the template and remove what you do not need.
+3. [Architecture](Architecture): how the code is organised, and the rules behind it.
+4. [Making it yours](Making-it-yours): rename the template and remove what you do not need.
 
 ## Guides
 

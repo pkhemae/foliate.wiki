@@ -58,8 +58,8 @@ A module that returns `true` from `required()` stops the plugin when it fails to
 A module that has nothing to do in the current setup throws `ModuleSkippedException` from `enable()`. It is logged as information, not as an error:
 
 ```java
-if (!config.get().storage().enabled()) {
-    throw new ModuleSkippedException("storage is turned off in config.yml");
+if (!enabled.getAsBoolean()) { // a supplier of the setting, given to the module by FoliatePlugin
+    throw new ModuleSkippedException("the greeting is turned off in config.yml");
 }
 ```
 

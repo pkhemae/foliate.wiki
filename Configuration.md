@@ -1,10 +1,13 @@
 # Configuration
 
-`config.yml` is described by one class, `PluginConfig`. The file is generated from it, comments included, so the class is the single place to edit.
+`config.yml` is one file, but each part of the plugin owns its own section: a settings class next to the code that uses it, such as `SidebarSettings` in `modules/sidebar` or `StorageSettings` in `core/storage`. `PluginConfig`, next to `FoliatePlugin`, only composes these sections into the file. The file is generated from the classes, comments included, so they are the single place to edit.
 
 ## Add a setting
 
+To a part that already has settings, add a field to its class:
+
 ```java
+// modules/sidebar/SidebarSettings.java
 @Comment("Seconds a player must wait between two uses.")
 private int cooldownSeconds = 30;
 
@@ -13,21 +16,38 @@ public int cooldownSeconds() {
 }
 ```
 
-On the next start, every server's `config.yml` gains `cooldown-seconds: 30` with its comment. Group related settings in a nested class annotated with `@Configuration`, as `Sidebar` and `Storage` are.
+On the next start, every server's `config.yml` gains `cooldown-seconds: 30` with its comment, in that section. A setting that belongs to no module, such as `debug`, goes in `PluginConfig` itself.
 
 Fields cannot be `final` (the library sets them by reflection), so there are no setters: a configuration is never modified after it is loaded. A getter of a collection must return a copy (`List.copyOf`).
 
+## Add a section for a new module
+
+1. Write its settings class, annotated with `@Configuration`, with a public constructor. Give it a public `validate()` if it has rules.
+2. Add a field to `PluginConfig`, its getter, and a call to `validate()` in `PluginConfig#validate`:
+
+   ```java
+   private GreetingSettings greeting = new GreetingSettings();
+   ```
+
+3. Give the module a supplier of its settings when `FoliatePlugin` creates it:
+
+   ```java
+   modules.register(new GreetingModule(() -> config.get().greeting(), messages));
+   ```
+
 ## Read a setting
 
+A module holds the supplier and reads it each time it needs a value:
+
 ```java
-int seconds = config.get().cooldownSeconds();
+int seconds = settings.get().cooldownSeconds();
 ```
 
-Call `config.get()` each time you need a value rather than keeping the result in a field: that is what makes `/foliate reload` take effect. It is safe from any thread.
+Do not keep the result in a field: reading at use is what makes `/foliate reload` take effect. It is safe from any thread. A module never sees the whole configuration, only its own section, which is what lets you remove a module by deleting its package.
 
 ## Validate a setting
 
-Add a check to `validate()`. Its message is shown to the administrator, so name the setting as it appears in the file:
+Add a check to the `validate()` of the class that owns the setting. Its message is shown to the administrator, so name the setting as it appears in the file:
 
 ```java
 if (cooldownSeconds < 0) {
@@ -44,14 +64,14 @@ if (cooldownSeconds < 0) {
 
 ## Rename or move a setting
 
-A new setting needs nothing more than a field. Renaming or moving one needs a migration step in `ConfigMigrator`, so that the administrator's value follows:
+A new setting needs nothing more than a field. Renaming or moving one needs a migration step in `PluginConfig.MIGRATIONS`, so that the administrator's value follows:
 
 ```java
-private static final List<Consumer<Map<String, Object>>> STEPS = List.of(
-        yaml -> rename(yaml, "cooldown", "limits.cooldown-seconds"));
+static final List<Consumer<Map<String, Object>>> MIGRATIONS = List.of(
+        yaml -> ConfigMigrator.rename(yaml, "cooldown", "limits.cooldown-seconds"));
 ```
 
-The step at index `i` upgrades a file from version `i + 1`. Before migrating, the plugin keeps a copy of the file as `config.yml.v<n>.bak`.
+The step at index `i` upgrades a file from version `i + 1`, and `PluginConfig.VERSION` follows the number of steps by itself. Before migrating, the plugin keeps a copy of the file as `config.yml.v<n>.bak`.
 
 ## One YAML dialect
 

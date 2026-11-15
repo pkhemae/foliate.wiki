@@ -2,6 +2,7 @@
 
 - [Home](Home)
 - [Getting started](Getting-started)
+- [Architecture](Architecture)
 - [Scheduling](Scheduling)
 - [Making it yours](Making-it-yours)
 
