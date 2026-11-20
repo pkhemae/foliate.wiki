@@ -37,18 +37,27 @@ These are the plugin's own threads rather than the server's async scheduler for 
 
 ## Change the schema
 
-Add a script to `src/main/resources/migrations/` and its name to the list `FoliatePlugin` gives to `Database`. The database itself knows no table: each part of the plugin that needs one declares its script, as `ProfileModule.MIGRATION` does.
+Add a script to `src/main/resources/migrations/` and append its name to the list of the module that owns the table. The database itself knows no table: each part of the plugin that needs one declares its scripts, as `ProfileModule.MIGRATIONS` does, and `FoliatePlugin` gives `Database` all of them.
 
 ```java
-new Database(getDataPath(), () -> config.get().storage(),
-        List.of(ProfileModule.MIGRATION, "002_add_balance.sql"), getSLF4JLogger());
+// ProfileModule
+public static final List<String> MIGRATIONS = List.of("001_create_profiles.sql", "002_add_balance.sql");
 ```
 
-Scripts run once, in order, and are recorded in a history table. Never edit a script that has shipped. Keep them portable across SQLite and MySQL, and keep each to one change: MySQL cannot roll back a script that fails halfway.
+With two modules that own tables, `FoliatePlugin` joins their lists:
+
+```java
+List<String> migrations = Stream.of(ProfileModule.MIGRATIONS, ShopModule.MIGRATIONS)
+        .flatMap(List::stream)
+        .toList();
+Database database = new Database(getDataPath(), () -> config.get().storage(), migrations, getSLF4JLogger());
+```
+
+Scripts run once, in order, and are recorded in a history table by their **position** in the list: append, and never reorder or insert before a script that has shipped. Never edit one that has shipped. Keep them portable across SQLite and MySQL (`ALTER TABLE x ADD COLUMN y BIGINT NOT NULL DEFAULT 0` is), and keep each to one change: MySQL cannot roll back a script that fails halfway. The tests read the same list, so adding a script is one change.
 
 ## Per-player data
 
-`ProfileModule` is the pattern to copy for any data attached to a player:
+`ProfileModule` is the pattern for any data attached to a player. Its rules:
 
 1. **Load before the player exists.** The pre-login event runs off the tick threads, so it can wait for the database. The profile waits for the join; a login that never joins (banned, dropped) is forgotten after five minutes, and a join that finds nothing fresh loads the profile again in the background.
 2. **Read from the cache only.** Events, commands and placeholders read an immutable profile from a concurrent map, and never block.
@@ -56,13 +65,44 @@ Scripts run once, in order, and are recorded in a history table. Never edit a sc
 4. **Never invent data.** When the stored profile is not known yet, wait for it: saving a fresh one would erase the real one.
 5. **Flush on shutdown.** The last saves are queued like the others, then waited for, before the database closes.
 
-Read a profile from anywhere:
+Read a profile from anywhere, on any thread:
 
 ```java
 profiles.find(player.getUniqueId()).ifPresent(profile -> /* ... */);
 ```
 
-A profile is immutable: to change it, make a new one and save it, as `PlayerProfile#joined` does.
+### Extend it or copy it?
+
+The machinery is about three hundred lines: the pre-login load, the cache, the ordered saves, the shutdown flush. **Do not copy it.** One more value per player belongs in the profile: extend it. A table that is not one row per player (a shop's items, a log) is a new module with its own table and migration, which does not need the player cache.
+
+### Add a value to the profile
+
+Here a balance. Six small changes, none of them in the machinery:
+
+1. **A script**, `migrations/002_add_balance.sql`: `ALTER TABLE foliate_profiles ADD COLUMN balance BIGINT NOT NULL DEFAULT 0;`, appended to `ProfileModule.MIGRATIONS`.
+2. **The record**: add `long balance` to `PlayerProfile`, give it a value in `create` (`0`) and keep it in `joined` and `seen` (they copy the other fields), and add a method that makes the changed copy: `public PlayerProfile withBalance(long balance)`.
+3. **The SQL**, in `ProfileRepository`: the column in the `SELECT`, the `UPDATE` and the `INSERT`.
+4. **What commands may show**, if they do: add it to `ProfileSummary` in `core/profile` and to `ProfileModule#lookup`.
+5. **The tests**: `ProfileModuleTest` builds profiles with the constructor, so it needs the new argument; `ProfileStorageOnMysqlTest` too.
+6. **Use it**, as below.
+
+### Change a value
+
+Changing a profile is a read, a computation and a write. Two threads doing it at once (two commands on two regions) must not lose either change, and the saves must reach the database in the order of the changes. `ProfileModule#update` does both:
+
+```java
+profiles.update(player.getUniqueId(), profile -> profile.withBalance(profile.balance() + 10));
+```
+
+It returns the new profile, or empty when the player is not online, and can be called from any thread. Do not write `find` then `put`: another thread can change the profile in between, and that change is lost. The function runs under a lock and may be called while others wait: keep it quick, and do not block or call other modules in it.
+
+### Limits to know
+
+- **A crash loses what was not saved yet.** Saves are written behind: a change is in the cache at once and in the database a moment later. `disable()` flushes them, so a normal stop loses nothing; a killed process loses the last few moments.
+- **A change that touches two players is two saves.** Paying someone is a debit and a credit, each saved on its own: a crash between them keeps one and not the other. If that matters (money), do it in one transaction with `Database#submit`, on both rows at once, and do not use the cache for those values.
+- **The cache holds online players only.** `find` and `update` of an offline player are empty.
+
+`Database#call` runs a query on the calling thread: it is for startup work such as migrations and for tests that read the database back, never for a tick thread, and never to read what a queued write may be about to change.
 
 ## Not verified
 

@@ -1,6 +1,15 @@
 # Testing
 
-There are two kinds of test, because one cannot do the other's job.
+There are several kinds of test, because none can do the others' job:
+
+| Kind | Where it runs | It sees | It cannot see |
+| --- | --- | --- | --- |
+| [Unit tests](#unit-tests) | on your machine, one thread, a fake server (MockBukkit) | logic: configuration, messages, commands, modules | threading, a real server |
+| [The smoke test](#the-smoke-test) | a real Folia server, no player | the right thread for each context, the plugin starting, commands registered, no error logged | anything that needs a player |
+| [A connected client](#with-a-connected-client) | CI only: a real, headless Minecraft client joins a real server | join, quit, rejoin, language, a typed command, what each module did for the player | what the screen shows, clicks in a menu |
+| [MySQL and MariaDB](#on-mysql-and-mariadb) | CI only | the profile storage on real database servers | the whole plugin on them |
+
+By hand, [Debugging](Debugging) covers the rest.
 
 ## Unit tests
 
@@ -14,18 +23,17 @@ They run everything on **one thread**, so they prove nothing about thread safety
 
 ### Testing something that schedules
 
-Code that schedules depends on the `Schedulers` interface. In tests, give it `ManualSchedulers` from the test sources: nothing runs until the test says so.
+Code that schedules depends on the `Schedulers` interface. In tests, give it `ManualSchedulers` from the test sources: nothing runs until the test says so. This is the test of a module that tells a player something when they break a block (the whole example is on the [Events](Events) page):
 
 ```java
 ManualSchedulers schedulers = new ManualSchedulers();
-ScoreboardModule scoreboard = new ScoreboardModule(plugin, schedulers, config, messages, boards, check);
-scoreboard.enable();
+TallyModule tally = new TallyModule(plugin, schedulers, messages);
+tally.enable();
 
-server.addPlayer("Alex");
-schedulers.tick(1);
+server.getPluginManager().callEvent(new BlockBreakEvent(block, player));
+schedulers.tick(1); // runs what the handler scheduled
 
-assertEquals("Foliate", board.title);
-assertEquals(List.of("entity"), schedulers.contextsUsed());
+assertEquals("Blocks broken: 1", plain(player.nextComponentMessage()));
 ```
 
 | Method | Use |
@@ -35,7 +43,62 @@ assertEquals(List.of("entity"), schedulers.contextsUsed());
 | `retire(entity)` | make an entity count as gone, like a player who is disconnecting |
 | `pendingTasks()` | how many tasks are still scheduled |
 
-MockBukkit's own schedulers cannot cancel a task, which is why timers need this fake.
+MockBukkit's own schedulers cannot cancel a task, which is why timers need this fake. **A timer started by something that MockBukkit runs for real makes unrelated tests fail** with "Already mocking": it cannot cancel it when the test ends. So test a module's timers in its own test with `ManualSchedulers`, and never start the real plugin in a test of something else.
+
+### Testing a command
+
+Run the command through a Brigadier dispatcher, as a player:
+
+```java
+@BeforeEach
+void setUp() {
+    server = MockBukkit.mock();
+    plugin = MockBukkit.createMockPlugin();
+    PluginYml.registerPermissions(server); // the permissions and defaults of your plugin.yml
+    // ... config.enable(); messages.enable(); so that messages are not shown as their key
+    dispatcher = new CommandDispatcher<>();
+    dispatcher.getRoot().addChild(new RootCommand("foliate", List.of(new PingCommand(messages))).build());
+}
+
+@Test
+void pingAnswersToWhoMayUseIt() throws Exception {
+    PlayerMock player = server.addPlayer("Alex");
+
+    dispatcher.execute("foliate ping", new CommandSource(player));
+
+    assertEquals("[Foliate] Pong", plain(player.nextComponentMessage()));
+}
+```
+
+- **`CommandSource`** (in `dev.foliate.testing`) is the `CommandSourceStack` MockBukkit does not give you. `new CommandSource(player)` is a player typing the command; `new CommandSource(sender, executor)` is `/execute as`.
+- **`PluginYml.registerPermissions(server)`** reads the permissions of the generated `plugin.yml`, defaults included, without starting your plugin. Without it every `execute` throws a `CommandSyntaxException` for lack of permission, with no hint why. **Do not use `MockBukkit.load(YourPlugin.class)` for this**: it starts the plugin's modules, and their listeners and timers then react to every player the test adds.
+- **A command the sender may not use** throws `CommandSyntaxException` (the same "unknown command" a player gets): `assertThrows`.
+- **Grant a permission** with `player.addAttachment(plugin, Permissions.COMMAND_X, true)`; make an operator with `player.setOp(true)`.
+- **A command with an argument** is `dispatcher.execute("foliate pay Sam 4", source)`; suggestions are `dispatcher.getCompletionSuggestions(dispatcher.parse("foliate pay S", source)).get()`.
+- Messages come out as raw keys when `messages.enable()` was not called.
+
+`RootCommandTest` has more than a dozen of these.
+
+### Testing a message in another language
+
+A `PlayerMock` always gets the default language: `setLocale` does not reach what `MessageService` reads. Render for a locale directly:
+
+```java
+assertEquals("Bonjour Alex", plain(messages.render(Locale.FRENCH, "greeting", Placeholder.unparsed("player", "Alex"))));
+```
+
+`BundledLanguagesTest` fails when the built-in `fr.yml` does not define the same messages as `en.yml`: add every message to both, or delete the French file and the test along with it.
+
+### When a test fails after you added something
+
+| You added | Test that fails | Do |
+| --- | --- | --- |
+| a setting, or changed a default | `PluginConfigTest#freshInstallWritesTheReferenceFile` | update `src/test/resources/config-reference.yml` ([Configuration](Configuration)) |
+| a migration | tests that build the database | append the script to `ProfileModule.MIGRATIONS` (or your module's list): the tests read it |
+| a permission | `permissionConstantsAndPluginYmlDeclareTheSameNodes` | declare it in `Permissions` **and** in `build.gradle.kts` |
+| a message | `BundledLanguagesTest` | add it to every language |
+| a class in a new package | `ArchitectureTest` | add `package-info.java` with `@NullMarked`; keep to the layering ([Architecture](Architecture)) |
+| a listener or a timer in the plugin | other tests, "Already mocking" | do not start the real plugin in tests ([above](#testing-a-command)) |
 
 ## The smoke test
 
@@ -58,7 +121,21 @@ It needs the Minecraft EULA accepted like any other run. The build and release w
 
 ### Extend it
 
-Add a step to the chain in `SelfTest#run`. When you add a module the smoke test should insist on, add its name to `expectedModules` in `build.gradle.kts`.
+Add a step to the chain in `SelfTest#run`; it runs on the real server, on the scheduler you give it. When you add a module the smoke test should insist on, add its name to `expectedModules` in `build.gradle.kts`: a module that silently failed to start then fails the run, which is the reminder.
+
+```java
+.thenCompose(ignored -> schedulers.global().run(this::pingIsRegistered))
+```
+
+```java
+private void pingIsRegistered() {
+    check(server.dispatchCommand(server.getConsoleSender(), "foliate ping"), "'foliate ping' is not registered");
+}
+```
+
+A check that cannot fail proves nothing: after writing one, break the thing it checks (comment out the registration) and see the run go red, then put it back. The smoke test also fails on any `ERROR` of your plugin in the log, whatever the step.
+
+What it does **not** see is whatever needs a player: a join handler, a command's output, a listener reacting to a block break. Run those by hand ([Debugging](Debugging)); to have a connected client check them in CI, see below.
 
 ### What it cannot see
 

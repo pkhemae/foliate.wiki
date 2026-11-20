@@ -31,6 +31,21 @@ Placeholder.unparsed("world", player.getWorld().getName()),
 
 `draw` runs on the player's own scheduler, so reading the player there is safe.
 
+## Show a value that another feature owns
+
+`draw` can add a tag for anything it can read, but the scoreboard may not import another feature (see [Architecture](Architecture)): the profile cache, a balance, a rank. Two ways, from the least to the most work:
+
+1. **A placeholder.** Register it from the feature that owns the value, and use it in the scoreboard's lines with `<papi:...>`: nothing in `ScoreboardModule` changes. `ProfileModule` does this for the number of joins (`placeholders.register("joins", ...)`), so `<papi:foliate_joins>` works in `config.yml` as it is. It needs PlaceholderAPI to be installed, since the scoreboard reaches placeholders through it.
+2. **A tag of its own.** Give `ScoreboardModule` a narrow interface from `core` in its constructor, such as `ProfileLookup`, and add the tag in `draw`:
+
+   ```java
+   Placeholder.unparsed("joins", profiles.lookup(player.getUniqueId())
+           .map(profile -> String.valueOf(profile.joins()))
+           .orElse("0")),
+   ```
+
+   Pass the module that implements the interface in `FoliatePlugin`. It works without PlaceholderAPI, and the interface is how any feature reads another's data (see [Commands](Commands) for the same pattern in `ProfileCommand`).
+
 ## How it stays safe on Folia
 
 Each player's board is created, refreshed and removed only from that player's own scheduler. Join and quit events already run there; a reload hops to it. The map of boards is the only state shared between threads.

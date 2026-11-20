@@ -2,20 +2,29 @@
 
 - [Home](Home)
 - [Getting started](Getting-started)
-- [Architecture](Architecture)
-- [Scheduling](Scheduling)
+- [Folia for Bukkit developers](Folia-for-Bukkit-developers)
 - [Making it yours](Making-it-yours)
 
-**Guides**
+**Write code**
 
+- [Architecture](Architecture)
 - [Modules](Modules)
+- [Commands](Commands)
+- [Events](Events)
+- [Scheduling](Scheduling)
 - [Configuration](Configuration)
 - [Messages](Messages)
-- [Commands](Commands)
+- [Storage and player data](Storage-and-player-data)
+
+**Features**
+
+- [Scoreboard](Scoreboard)
 - [Placeholders](Placeholders)
 - [Menus](Menus)
-- [Scoreboard](Scoreboard)
-- [Storage and player data](Storage-and-player-data)
 - [Optional integrations](Optional-integrations)
+
+**Check and ship**
+
 - [Testing](Testing)
+- [Debugging](Debugging)
 - [Releasing](Releasing)

@@ -1,10 +1,10 @@
 # Scheduling
 
-Folia has no main thread: regions of the world tick in parallel. This page is about how to work with that using the template's `Schedulers`. For how Folia itself works, read the official [Folia overview](https://docs.papermc.io/folia/reference/overview/) and Paper's guide to [supporting Folia](https://docs.papermc.io/paper/dev/folia-support/).
+Folia has no main thread: the world is cut into **regions** (groups of nearby chunks) that tick in parallel, each on its own thread, and only a region's thread may touch the entities and blocks it owns. This page is about how to work with that using the template's `Schedulers`. New to Folia? Read [Folia for Bukkit developers](Folia-for-Bukkit-developers) first; for the details, the official [Folia overview](https://docs.papermc.io/folia/reference/overview/) and Paper's guide to [supporting Folia](https://docs.papermc.io/paper/dev/folia-support/).
 
 ## Choose a context
 
-Everything the plugin schedules goes through `Schedulers`, and `BukkitScheduler` is never used. Pick the context that owns what you touch:
+Everything the plugin schedules goes through `Schedulers`, and `BukkitScheduler` is never used (on Folia it throws `UnsupportedOperationException`). Pick the context that owns what you touch:
 
 | What you touch | Context | Notes |
 | --- | --- | --- |
@@ -22,9 +22,51 @@ Everything the plugin schedules goes through `Schedulers`, and `BukkitScheduler`
 
 `executeOrRun` runs the work immediately when the caller already owns the context, and schedules it otherwise.
 
+Which one: to **tell** someone something, use `execute` (or `executeOrRun`) and catch `EntityRetiredException`; to **know** that the work happened, use `run` and handle the failure of the future.
+
 In an entity context, `execute` and `executeOrRun` throw `EntityRetiredException` straight away when the entity is already gone, rather than dropping the work silently: catch it where "nobody to tell" is an acceptable outcome.
 
 If you chain on `run` or `supply`, handle the failure: otherwise it vanishes, and whoever waits for a reply waits forever. When the entity a task was bound to is gone, the future fails with `EntityRetiredException` (the cause of a `CompletionException` in chained stages) instead of hanging.
+
+### After a delay
+
+```java
+// Five seconds after the player joined, on the region that owns them at that moment.
+schedulers.entity(player).runLater(Duration.ofSeconds(5), () -> messages.send(player, "welcome.later"));
+```
+
+Delays are given as a `Duration` and become whole ticks (rounded down, never less than one tick). `Ticks.duration(n)` from Adventure gives a delay in ticks. `runLater` returns a `TaskHandle`: `cancel()` it if the work becomes pointless. If the player has left when it comes due, the task is dropped.
+
+### Repeating work
+
+"Every 30 seconds, for every online player" is **one timer per player**, started on join and cancelled on quit, on the player's own scheduler: it then follows them from region to region and stops by itself when they are removed. Do not run one timer that loops over `getOnlinePlayers()`: it would touch every player from one thread.
+
+```java
+private void start(Player player) {
+    try {
+        TaskHandle timer = schedulers.entity(player)
+                .runTimer(PERIOD, PERIOD, () -> messages.send(player, "ticker.tick"));
+        TaskHandle previous = timers.put(player.getUniqueId(), timer);
+        if (previous != null) {
+            previous.cancel();
+        }
+    } catch (EntityRetiredException gone) {
+        // The player left before the timer could start: nothing to repeat.
+    }
+}
+
+@EventHandler
+public void onQuit(PlayerQuitEvent event) {
+    TaskHandle timer = timers.remove(event.getPlayer().getUniqueId());
+    if (timer != null) {
+        timer.cancel();
+    }
+}
+```
+
+This is the heart of a module that registers `onJoin` (calling `start`) and `onQuit` as above, keeps `Map<UUID, TaskHandle> timers` in a `ConcurrentHashMap`, calls `start` for the players already online in `enable()` (a reload or a late start), and cancels every timer in `disable()`; `ScoreboardModule` is a complete one. To change what the timer does, change the lambda; to run something for **the server** (not per player), use a timer on `schedulers.global()` or `schedulers.async()` instead.
+
+Two traps. A timer is not stopped by the plugin disabling: cancel it yourself in `disable()` (cancelling needs no scheduler). And in unit tests MockBukkit's own scheduler cannot cancel a task, so test timers with `ManualSchedulers`, and do not load the real plugin in a test of something else when it starts timers of its own (see [Testing](Testing)).
 
 Teleport with `schedulers.teleport(entity, location)`: `Entity#teleport` is broken on Folia. It is safe from any thread, and completes with `false` when the teleport is refused or the entity is gone.
 

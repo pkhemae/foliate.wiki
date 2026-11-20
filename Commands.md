@@ -58,9 +58,21 @@ register("foliate.command.ping") {
 
 Nothing else changes: who sees `/foliate` follows from the subcommands' own permissions, which `RootCommand` enforces on top of anything `build` requires. Two subcommands with the same name, or one whose `build` adds no handler, are refused at startup.
 
+### Permission defaults
+
+The `default` of a node in `build.gradle.kts` decides who has it when nobody granted it:
+
+| `default` | Who |
+| --- | --- |
+| `TRUE` | everyone, console included |
+| `OP` | operators and the console |
+| `FALSE` | **nobody**, until a permissions plugin grants it: not operators, and not the console either |
+
+`FALSE` is for a command that must be granted deliberately; with it the subcommand is hidden from everyone else, and a player who types it gets an "incorrect argument" error rather than "no permission".
+
 ## Arguments
 
-`build` receives the node of the subcommand; add arguments with Brigadier as usual. `ProfileCommand` (`/foliate profile [player]`) is the worked example:
+`build` receives the node of the subcommand; add arguments with Brigadier as usual: `IntegerArgumentType.integer(1)` (with a minimum, and optionally a maximum), `StringArgumentType.word()`, `BoolArgumentType.bool()` work as in any Brigadier command, and Paper adds native types such as `ArgumentTypes.player()` (below). `ProfileCommand` (`/foliate profile [player]`) is the worked example:
 
 ```java
 // /foliate profile: the one who runs it
@@ -107,6 +119,8 @@ public boolean isAvailableTo(CommandSourceStack source) {
 ```
 
 Use the **executor** for what the command acts on (it differs from the sender under `/execute as`) and the **sender** for permissions and replies.
+
+A command that reads or **spends something of the executor** (a balance, a home, an inventory) must not let anyone run it as someone else for free: refuse when `executor != sender`, or require a permission for it, as `ProfileCommand` does for other players' profiles.
 
 ## Threading
 

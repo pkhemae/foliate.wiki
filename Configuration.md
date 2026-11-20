@@ -35,6 +35,16 @@ Fields cannot be `final` (the library sets them by reflection), so there are no 
    modules.register(new GreetingModule(() -> config.get().greeting(), messages));
    ```
 
+## Update the reference file
+
+The file a fresh install gets is the contract with administrators, and a test holds it still: `PluginConfigTest#freshInstallWritesTheReferenceFile` compares it with `src/test/resources/config-reference.yml`. **Adding, renaming or re-documenting a setting makes that test fail until the reference follows**, with a long "expected / but was" of YAML. Update it so:
+
+1. delete `run/plugins/<YourPlugin>/config.yml`, start `./gradlew runFolia` once, and stop it;
+2. copy the generated `config.yml` over `src/test/resources/config-reference.yml`;
+3. read the diff: it must show your setting and nothing else.
+
+A test that names a default value you changed (grep for it) fails for the same reason.
+
 ## Read a setting
 
 A module holds the supplier and reads it each time it needs a value:
@@ -54,6 +64,10 @@ if (cooldownSeconds < 0) {
     throw new ConfigException("cooldown-seconds must not be negative");
 }
 ```
+
+### What `validate()` cannot check
+
+`validate()` runs without a server, in `PluginConfigTest` and when the plugin loads its file, so it can check numbers, text and shapes, but not what needs the server's registries: `Material.matchMaterial` or the existence of a sound or an enchantment. Check those in the module's `enable()` and `reload()` instead, and throw: a module that fails to enable stays off and says why, and a failed reload keeps the previous state (see "Reporting failures" in [Modules](Modules)).
 
 ## What administrators can expect
 

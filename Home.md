@@ -1,30 +1,40 @@
 # Foliate
 
-Foliate is a template for Minecraft plugins that run on [Folia](https://github.com/PaperMC/Folia). It targets Minecraft 26.2 and Java 25, and the same jar runs on Paper. These pages describe what the template provides and how to use it; for how Folia itself works, see the official [Folia overview](https://docs.papermc.io/folia/reference/overview/).
+Foliate is a template for Minecraft plugins that run on [Folia](https://github.com/PaperMC/Folia). It targets Minecraft 26.2 and Java 25, and the same jar runs on Paper. These pages describe what the template provides and how to use it; for how Folia itself works, see the official [Folia overview](https://docs.papermc.io/folia/reference/overview/) and, in these pages, [Folia for Bukkit developers](Folia-for-Bukkit-developers).
 
-## Start here
+Everything under `modules/` and `hooks/` is example code you can delete: the minimum is `core/`, the plugin class and one command. [Making it yours](Making-it-yours) says how.
 
-1. [Getting started](Getting-started): build it, run it on a test server.
-2. [Scheduling](Scheduling): how to run work on the right thread.
-3. [Architecture](Architecture): how the code is organised, and the rules behind it.
-4. [Making it yours](Making-it-yours): rename the template and remove what you do not need.
+## I want to…
 
-## Guides
-
-| Topic | Page |
+| I want to | Read |
 | --- | --- |
-| Features with a lifecycle | [Modules](Modules) |
-| `config.yml` | [Configuration](Configuration) |
-| Text shown to players | [Messages](Messages) |
-| `/foliate` and its subcommands | [Commands](Commands) |
+| build it and see it run | [Getting started](Getting-started) |
+| understand what is different on Folia, and the rules not to break | [Folia for Bukkit developers](Folia-for-Bukkit-developers) |
+| turn the template into my own plugin | [Making it yours](Making-it-yours) |
+| add a command, with arguments and permissions | [Commands](Commands) |
+| react to something a player does | [Events](Events) |
+| do something after a delay, or every few seconds for every player | [Scheduling](Scheduling) |
+| let an administrator change a setting | [Configuration](Configuration) |
+| say something to players, in their language | [Messages](Messages) |
+| keep data per player, or in a database | [Storage and player data](Storage-and-player-data) |
+| try the plugin by hand, attach a debugger, read an error | [Debugging](Debugging) |
+| test my code, and check it on a real server | [Testing](Testing) |
+| remove a feature I do not need | [Making it yours](Making-it-yours) |
+| publish a version | [Releasing](Releasing) |
+| move to another Minecraft version | [Making it yours](Making-it-yours) |
+
+## How the code is organised
+
+[Architecture](Architecture) has the layout and the rules behind it. The features:
+
+| Feature | Page |
+| --- | --- |
+| Modules, with a lifecycle | [Modules](Modules) |
 | PlaceholderAPI | [Placeholders](Placeholders) |
 | zMenu | [Menus](Menus) |
 | The scoreboard on the side of the screen | [Scoreboard](Scoreboard) |
-| Database and per-player data | [Storage and player data](Storage-and-player-data) |
 | Hooking into another plugin | [Optional integrations](Optional-integrations) |
-| Unit tests and the Folia smoke test | [Testing](Testing) |
-| Publishing a version | [Releasing](Releasing) |
 
-## What has not been verified
+## What is verified
 
-CI runs the smoke test on a real Folia 26.2 server, with and without the optional plugins; it was also run by hand on Paper 26.2. Other CI jobs join that server with a real client, run headlessly, twice as the same player and in two languages: the scoreboard is created and refreshed without error, the profile is loaded, saved and counted again, the example menu opens, messages come in the player's language, the connection holds, and nothing is kept once the player is kicked; one variant has a Fabric client type the menu command. The profile storage runs in CI on MySQL and MariaDB too, not only SQLite. What the screen shows and clicks in a menu are not checked ([#56](https://github.com/pkhemae/foliate/issues/56)).
+CI runs the plugin's unit tests, a smoke test on a real Folia 26.2 server, and jobs that join that server with a real client and check the storage on MySQL and MariaDB. What each one covers, and what none of them can see, is in [Testing](Testing).

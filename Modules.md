@@ -18,7 +18,7 @@ public final class GreetingModule implements Module {
 
     @Override
     public void enable() {
-        // register listeners, start timers
+        // register listeners (see Events), start timers (see Scheduling)
     }
 
     @Override
@@ -38,6 +38,20 @@ Register it in `FoliatePlugin#start`, after the modules it depends on:
 ```java
 modules.register(new GreetingModule(messages));
 ```
+
+A module takes what it needs in its constructor (the `Plugin` to register listeners with, `Schedulers`, `MessageService`, a supplier of its settings) and never reaches for it elsewhere.
+
+## What do you want your module to do?
+
+| It should | Read |
+| --- | --- |
+| React to something a player does or that happens in the world | [Events](Events) |
+| Do something every so often, or after a delay | "After a delay" and "Repeating work" in [Scheduling](Scheduling) |
+| Add a command | [Commands](Commands) |
+| Have settings an administrator can change | [Configuration](Configuration) |
+| Say something to players, in their language | [Messages](Messages) |
+| Keep data per player, or any data, in a database | [Storage and player data](Storage-and-player-data) |
+| Be checked on a real server | [Testing](Testing) |
 
 ## The rules of the lifecycle
 
