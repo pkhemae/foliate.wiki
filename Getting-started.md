@@ -51,7 +51,7 @@ dev.foliate
 │   ├── placeholder/     PlaceholderRegistry
 │   ├── menu/            Menus
 │   └── yaml/            Yaml, the one YAML dialect for the plugin's files
-├── modules/             the features: scoreboard, profile, metrics, update
+├── modules/             the features: scoreboard, profile, update
 ├── hooks/               integrations with other plugins: placeholderapi, zmenu
 ├── commands/            RootCommand and one class per subcommand
 └── selftest/            what the smoke test runs

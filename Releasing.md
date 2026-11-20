@@ -29,9 +29,8 @@ Hangar and Modrinth require a plugin to say what it connects to. Tell your users
 | Connection | Setting | What is sent |
 | --- | --- | --- |
 | Update check, to the GitHub API at startup | `update-check` | nothing beyond what any request reveals: the server's address and Java's user agent |
-| Metrics, to bStats.org | `metrics` | a random server id, player count, online mode, server, plugin and Java versions, operating system, processor cores |
 
-Metrics stay off until you register your plugin on [bStats](https://bstats.org) and put its id in `FoliatePlugin.BSTATS_PLUGIN_ID`. Both settings are read at startup. With MySQL or MariaDB the plugin also connects to the database server the administrator configured.
+The setting is read at startup. Anything you add that connects out, usage statistics for instance, belongs in this table too. With MySQL or MariaDB the plugin also connects to the database server the administrator configured.
 
 ## Dependency updates
 

@@ -18,7 +18,6 @@ It checks its inputs before touching anything, refuses to run with uncommitted c
 
 - the description in `gradle.properties`, and the authors in `build.gradle.kts` and the copyright holder in `LICENSE`, which the task turns into "Skylands contributors";
 - the links in `README.md` and `CONTRIBUTING.md`, which now point to a wiki and an issue of your repository that do not exist yet;
-- `FoliatePlugin.BSTATS_PLUGIN_ID`, your id on bStats;
 - the table names, now `skylands_profiles` and `skylands_schema_history`: change them before your first release if you want others, because a migration that has shipped cannot be edited;
 - the logo, `assets/logo.svg`, a generic leaf from Material Design Icons: replace it with your own so that your plugin has its own look;
 - the README.
@@ -29,7 +28,6 @@ A feature is its package, the tests of that package, its line in `FoliatePlugin`
 
 | Feature | Also remove |
 | --- | --- |
-| `modules/metrics` | the `metrics` setting of `PluginConfig`; the `bstats` dependency |
 | `modules/update` | the `updateCheck` setting of `PluginConfig`; `updates` in `expectedModules` |
 | `modules/scoreboard` | the `scoreboard` field of `PluginConfig`; the `fastboard` dependency; `scoreboard` in `expectedModules` |
 | `modules/profile` | `profiles` in `expectedModules`; its migration script `001_create_profiles.sql` and its entry in the list given to `Database` |
