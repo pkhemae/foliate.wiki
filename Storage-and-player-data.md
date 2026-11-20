@@ -83,7 +83,7 @@ Here a balance. Six small changes, none of them in the machinery:
 2. **The record**: add `long balance` to `PlayerProfile`, give it a value in `create` (`0`) and keep it in `joined` and `seen` (they copy the other fields), and add a method that makes the changed copy: `public PlayerProfile withBalance(long balance)`.
 3. **The SQL**, in `ProfileRepository`: the column in the `SELECT`, the `UPDATE` and the `INSERT`.
 4. **What commands may show**, if they do: add it to `ProfileSummary` in `core/profile` and to `ProfileModule#lookup`.
-5. **The tests**: `ProfileModuleTest` builds profiles with the constructor, so it needs the new argument; `ProfileStorageOnMysqlTest` too.
+5. **The tests**, which build profiles with the constructor and with `new ProfileSummary(...)`, so each call site needs the new argument: `ProfileModuleTest` (about ten calls, a `withJoins` helper and an `update` lambda), `ProfileStorageOnMysqlTest`, and `RootCommandTest` (`ProfileSummary`). Let the compiler list them. **`ProfileRepositoryTest` is the one to extend**: give the new field a different value in each profile it saves and reads back. Adding a column shifts the parameter numbers of the `UPDATE` (`update.setLong(2, ...)`), and a column forgotten in the `INSERT`, the `UPDATE` or the `SELECT` fails that test and no other.
 6. **Use it**, as below.
 
 ### Change a value
@@ -94,7 +94,25 @@ Changing a profile is a read, a computation and a write. Two threads doing it at
 profiles.update(player.getUniqueId(), profile -> profile.withBalance(profile.balance() + 10));
 ```
 
-It returns the new profile, or empty when the player is not online, and can be called from any thread. Do not write `find` then `put`: another thread can change the profile in between, and that change is lost. The function runs under a lock and may be called while others wait: keep it quick, and do not block or call other modules in it.
+It returns the new profile, or empty when the player is not online, and can be called from any thread. A command or a listener does not import `ProfileModule` (a feature never depends on another, see [Architecture](Architecture)): give them a narrow interface in `core/profile` that `ProfileModule` implements, as `ProfileLookup` does for reading:
+
+```java
+// core/profile/Progress.java
+public interface Progress {
+    /** Adds to the progress of an online player; returns the new total, or empty when they are not online. */
+    OptionalInt add(UUID id, int amount);
+}
+
+// ProfileModule implements Progress
+@Override
+public OptionalInt add(UUID id, int amount) {
+    return update(id, profile -> profile.withProgress(profile.progress() + amount))
+            .map(profile -> OptionalInt.of(profile.progress()))
+            .orElseGet(OptionalInt::empty);
+}
+```
+
+Then `FoliatePlugin` hands the module to the command through that interface. Do not write `find` then `put`: another thread can change the profile in between, and that change is lost. The function runs under a lock and may be called while others wait: keep it quick, and do not block or call other modules in it.
 
 ### Limits to know
 

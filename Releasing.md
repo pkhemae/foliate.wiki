@@ -31,8 +31,8 @@ What it needs from your repository: GitHub Actions enabled, and permission for t
 | Job | What it checks | Keep it if |
 | --- | --- | --- |
 | `build` | `./gradlew build`: compile, unit tests, the shaded jar | always |
-| Folia smoke test | the plugin tests itself on a real Folia server, with and without the optional plugins | always; drop the `hooks` matrix if you removed both hooks |
-| Folia test with a connected client | a headless Minecraft client joins: what needs a player (see [Testing](Testing)) | you want it, and the plugin still has a menu command for its typed variant |
+| Folia smoke test | the plugin tests itself on a real Folia server, with and without the optional plugins (a `hooks` matrix) | always; drop the `hooks` matrix if you removed both hooks |
+| Folia test with a connected client | a headless Minecraft client joins: what needs a player (see [Testing](Testing)); it has a `hooks` matrix too, and a variant that types the menu command | you want it. Without a menu command only the typed variant goes; without the hooks, drop the matrix. With everything removed it only checks the language of the messages |
 | Storage on MySQL and MariaDB | the profile storage on real servers | you kept `modules/profile` and `core/storage`, and want MySQL and MariaDB checked |
 | Rename the template | that the template can still be renamed | never, in a plugin made from it: it skips itself, and you can delete it |
 

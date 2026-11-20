@@ -42,6 +42,8 @@ Delays are given as a `Duration` and become whole ticks (rounded down, never les
 "Every 30 seconds, for every online player" is **one timer per player**, started on join and cancelled on quit, on the player's own scheduler: it then follows them from region to region and stops by itself when they are removed. Do not run one timer that loops over `getOnlinePlayers()`: it would touch every player from one thread.
 
 ```java
+private static final Duration PERIOD = Duration.ofSeconds(30);
+
 private void start(Player player) {
     try {
         TaskHandle timer = schedulers.entity(player)
@@ -66,7 +68,7 @@ public void onQuit(PlayerQuitEvent event) {
 
 This is the heart of a module that registers `onJoin` (calling `start`) and `onQuit` as above, keeps `Map<UUID, TaskHandle> timers` in a `ConcurrentHashMap`, calls `start` for the players already online in `enable()` (a reload or a late start), and cancels every timer in `disable()`; `ScoreboardModule` is a complete one. To change what the timer does, change the lambda; to run something for **the server** (not per player), use a timer on `schedulers.global()` or `schedulers.async()` instead.
 
-Two traps. A timer is not stopped by the plugin disabling: cancel it yourself in `disable()` (cancelling needs no scheduler). And in unit tests MockBukkit's own scheduler cannot cancel a task, so test timers with `ManualSchedulers`, and do not load the real plugin in a test of something else when it starts timers of its own (see [Testing](Testing)).
+The message `ticker.tick` is a key like any other: add it to `lang/en.yml` and `lang/fr.yml`. Two traps. A timer is not stopped by the plugin disabling: cancel it yourself in `disable()` (cancelling needs no scheduler). And in unit tests MockBukkit's own scheduler cannot cancel a task, so test timers with `ManualSchedulers`, and do not load the real plugin in a test of something else when it starts timers of its own (see [Testing](Testing)).
 
 Teleport with `schedulers.teleport(entity, location)`: `Entity#teleport` is broken on Folia. It is safe from any thread, and completes with `false` when the teleport is refused or the entity is gone.
 

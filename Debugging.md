@@ -20,7 +20,7 @@ The server listens on the default port. To use another one (two servers at once,
 
 ## Type commands in the console
 
-The server reads the terminal you started it from, so you can type commands as in any server console:
+The server reads the terminal you started it from, so you can type commands as in any server console. **Wait a few seconds after the "Done" line**: a command typed in the first moments can fail with a `NullPointerException` in the command source (the world is not fully up yet) and works ten seconds later.
 
 ```text
 foliate info          your plugin's commands run from the console too
@@ -30,6 +30,8 @@ stop                  stop the server (the plugin saves its data)
 ```
 
 Prefer `stop` to Ctrl+C: it lets the plugin disable cleanly and save its data.
+
+A subcommand that only players may use (such as the example menu) answers "Incorrect argument for command" from the console: it is hidden from the console, not broken. And do not start the server with its input redirected from `/dev/null` (as CI does for the smoke test): you could not type `stop`. To drive it from a script, give it a pipe you keep open.
 
 ## Join with a real client
 

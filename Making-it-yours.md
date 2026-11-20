@@ -27,12 +27,12 @@ What it does to the documents, because they describe the template and not your p
 
 After the rename, in your repository:
 
-- [ ] **`git remote`.** A clone still points to the template: `git remote set-url origin <your repository>`. (GitHub's "Use this template" does not have this problem.)
+- [ ] **`git remote`.** A clone still points to the template: `git remote set-url origin <your repository>`, or the next push goes there. (A fork already points to your fork.)
 - [ ] **`README.md`**: what the plugin does, how to install it. The skeleton has the build commands.
-- [ ] **`gradle.properties`**: the `description`. **`build.gradle.kts`**: the `authors` (the task writes "YourName contributors") and the `website`.
-- [ ] **`LICENSE`**: add your own holder if it is not "YourName contributors". Keep the template's notice.
+- [ ] **`gradle.properties`**: the `description`. **`build.gradle.kts`**: the `authors` (the task writes "<Name> contributors", for example "Nano contributors"); the `website` already points to the repository you gave.
+- [ ] **`LICENSE`**: the task adds "<Name> contributors"; change it if the holder is you or your company. Keep the template's notice.
 - [ ] **The logo**, `assets/logo.svg`, is the template's: replace it or delete it, and its references (there are none left in the skeleton README).
-- [ ] **`CONTRIBUTING.md`, `.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md`, `CLAUDE.md`** describe a workflow (issues, branches, pull requests, squash-merge, the checks): keep it, change it, or delete the files.
+- [ ] **`CONTRIBUTING.md`, `.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md`, `CLAUDE.md`** describe a workflow (issues, branches, pull requests, squash-merge, the checks): keep it, change it, or delete the files. `CONTRIBUTING.md` still asks for "an update to the wiki page it affects", a wiki you do not have unless you create one: reword it.
 - [ ] **CI** (`.github/workflows/build.yml`): remove the jobs that test what you removed, see [Releasing](Releasing); the rename job skips itself. Actions must be enabled on the repository.
 - [ ] **Renovate** (`renovate.json`) needs its [GitHub app](https://docs.renovatebot.com/) installed; remove the rules for dependencies you removed.
 - [ ] **Releases**: [Releasing](Releasing), which also says what the release workflow accepts on your behalf (the Minecraft EULA).
@@ -73,9 +73,9 @@ Remove them one at a time, and run `./gradlew build` after each. The quickest ch
 - `src/test/resources/config-reference.yml`: the `scoreboard:` section (see [Configuration](Configuration)).
 - `build.gradle.kts`: `implementation(libs.fastboard)` and `"scoreboard"` in `expectedModules`. `gradle/libs.versions.toml`: the `fastboard` version and library.
 
-**CI and docs**: the scoreboard line in the comment of the connected-client job; the README, the changelog, `CLAUDE.md` (an example mentions `config.get().scoreboard()`), the wiki page [Scoreboard](Scoreboard).
+**CI and docs**: the scoreboard word in the comment of the connected-client job in `build.yml`; `CLAUDE.md` (an example mentions `config.get().scoreboard()`); a Javadoc in `MessageService` that mentions scoreboard lines. After a rename the README and the changelog are already yours and the wiki pages are the template's: nothing to do there.
 
-**Words to grep**: `scoreboard`, `fastboard`.
+**Words to grep**: `scoreboard`, `fastboard`. `ArchitectureTest` names `modules.scoreboard` in the sample of its own rule: it is only text, but change it to a name that exists.
 
 ### PlaceholderAPI
 
@@ -83,12 +83,12 @@ Remove them one at a time, and run `./gradlew build` after each. The quickest ch
 
 **Edit**
 - `FoliatePlugin`: the import and the `hook(modules, PlaceholderApiHook.PLUGIN_NAME, ...)` line.
-- `build.gradle.kts`: `compileOnly(libs.placeholderapi)`, `testImplementation(libs.placeholderapi)`, its repository (`repo.helpch.at`), `"PlaceholderAPI"` in `softDepend`, the `modrinth("placeholderapi", ...)` line of `testServerPlugins`, `"placeholderapi"` in `expectedModules`. `gradle/libs.versions.toml`: the version and the library. `renovate.json`: `me.clip:placeholderapi` in the optional plugin APIs rule.
-- The scoreboard's text mentions `<papi:...>` tags that only work with PlaceholderAPI: `ScoreboardSettings` (its comment) and `config-reference.yml`.
+- `build.gradle.kts`: `compileOnly(libs.placeholderapi)`, `testImplementation(libs.placeholderapi)`, its repository (`repo.helpch.at`), `"PlaceholderAPI"` in `softDepend`, the `modrinth("placeholderapi", ...)` line of `testServerPlugins`, `"placeholderapi"` in `expectedModules`. `gradle/libs.versions.toml`: the version and the library. `renovate.json`: `me.clip:placeholderapi` in the optional plugin APIs rule (when a Renovate rule has no package left, delete the whole rule).
+- **If you kept the scoreboard**: its text mentions `<papi:...>` tags that only work with PlaceholderAPI: `ScoreboardSettings` (its comment) and `config-reference.yml`.
 
-**Left behind**: `core/placeholder/` (`PlaceholderRegistry`) is still used by `ProfileModule`, which registers `%foliate_joins%`. It is dead code if you also remove the profile: delete `core/placeholder/` and its test, the `placeholders` variable in `FoliatePlugin`, and the `PlaceholderRegistry` parameter of `ProfileModule` if you keep that.
+**Left behind**: `core/placeholder/` (`PlaceholderRegistry`) is still used twice: `ProfileModule` registers `%foliate_joins%` and `FoliatePlugin` registers `version`. It is dead code once the profile is gone too (see the profile, below).
 
-**CI and docs**: README (features, requirements, the licence paragraph), changelog, `.github/ISSUE_TEMPLATE/bug_report.md`, wiki pages [Placeholders](Placeholders) and [Optional integrations](Optional-integrations).
+**CI and docs**: `.github/ISSUE_TEMPLATE/bug_report.md` ("Other plugins involved"). In the template's own README, changelog and wiki ([Placeholders](Placeholders), [Optional integrations](Optional-integrations)) there is more to change; after a rename they are yours or not yours, and need nothing from this list.
 
 **Words to grep**: `placeholderapi`, `papi`, `PlaceholderRegistry` (if you removed the profile too).
 
@@ -99,18 +99,24 @@ Remove them one at a time, and run `./gradlew build` after each. The quickest ch
 **Edit**
 - `FoliatePlugin`: the imports, the `Menus menus = hook(...)` line and the `if (menus != null) { subcommands.add(new MenuCommand(menus)); }` block.
 - `commands/Permissions`: `COMMAND_MENU`; `build.gradle.kts`: the `foliate.command.menu` permission. `lang/en.yml` and `lang/fr.yml`: the `menu:` messages.
-- `RootCommandTest`: the `opened` list, the `MenuCommand` line, the `menu…` tests. `commandIsHiddenWhenItsOnlySubcommandIsUnavailable` uses `MenuCommand` to test `isAvailableTo`: rewrite it with a small stub subcommand (`stub(...)` is in the test). `PluginYmlTest`: the line about `COMMAND_MENU`.
+- `RootCommandTest`: the `opened` list, the `MenuCommand` line, the `menu…` tests including `menuSubcommandDoesNotExistWithoutAMenuPlugin` (it passes without a menu command, for no reason), and the `withoutMenus` dispatcher with the tests that use it (`playerWithoutAnyPermissionCannotSeeTheCommand`; `playerWithOnlyTheMenuPermissionCannotUseAdministrationSubcommands` relied on the menu permission being the only one everyone has). `commandIsHiddenWhenItsOnlySubcommandIsUnavailable` uses `MenuCommand` to test `isAvailableTo`: rewrite it with an anonymous `Subcommand` that overrides `isAvailableTo` (the `stub(...)` helper cannot). `PluginYmlTest`: the line about `COMMAND_MENU`.
 - `build.gradle.kts`: `compileOnly(libs.zmenu.api)`, `testImplementation(libs.zmenu.api)`, its repository (`repo.groupez.dev`), `"zMenu"` in `softDepend`, the `modrinth("zmenu", ...)` line of `testServerPlugins`, `"zmenu"` in `expectedModules`. `gradle/libs.versions.toml`: the version and the library. `renovate.json`: `fr.maxlego08.menu:zmenu-api`.
-- `selftest/SelfTest`: `menuOpens` and its call, and **everything about the typed command**, which exists to type the menu command: `commandIsTyped`, `typedCommand`, `typedByPlayers`, the `Typed` record, the command listener, `TYPED_PROPERTY`. In `build.gradle.kts`, `clientTyped` and its `jvmArgs`.
+- `selftest/SelfTest`: `menuOpens` and its call, and **everything about the typed command**, which exists to type the menu command: `commandIsTyped`, `typedCommand`, `typedByPlayers`, the `Typed` record, the command listener, `TYPED_PROPERTY`, the `typedBefore` variable in `visit`, the imports that become unused (`CopyOnWriteArrayList`, `InventoryType`, `PlayerCommandPreprocessEvent`: the compiler does not flag unused imports) and the sentence about the menu in the class Javadoc. In `build.gradle.kts`, `clientTyped` and its `jvmArgs`.
 - `core/profile/ProfileLookup`: its Javadoc mentions `Menus`.
 
-**CI**: the **typed variant of the connected-client job** (the `typed` matrix axis and its `exclude` in `build.yml`, `TYPED`, `TYPED_COMMAND`, `SPECIFICS_*` and the mod download in `.github/scripts/client-test.sh`): it can only fail without a menu command. The other variants of the job stay.
+**CI**: the **typed variant of the connected-client job**, which can only fail without a menu command. The other variants stay, and **this is the part nothing local can check**, so read it once when you are done:
+- `build.yml`: delete the `typed` axis and its `exclude`, then every use of `matrix.typed`: the job `name`, the cache `key`, the artifact `name`, the `TYPED` entry of `env:` (and the `env:` itself if it is left empty, which is invalid).
+- `.github/scripts/client-test.sh`: delete everything that mentions `TYPED`, `TYPED_COMMAND`, `SPECIFICS_*` (the mod and its checksum), `LOADER` (used twice, once in the `launch` command), `typer_pid`, `type_when_joined`, `-PclientTyped`, the final check that the command was typed once per visit, and the `Typed by` pattern in `show_logs`. Keep the `exec 7<>client-in.fifo` pipe: the launcher quits without an open input. An unset variable fails only in CI, with `unbound variable`.
 
-**Docs**: README (features, requirements, the licence paragraph), changelog, wiki pages [Menus](Menus) and [Optional integrations](Optional-integrations).
+**Docs**: `.github/ISSUE_TEMPLATE/bug_report.md`, the comment of the connected-client job that mentions "an open menu", and the Javadoc of `ProfileLookup` (it mentions `Menus`). The template's README, changelog and wiki ([Menus](Menus), [Optional integrations](Optional-integrations)) need nothing from you after a rename.
 
-**Words to grep**: `zmenu`, `menu`, `Menus`, `typed`, `inventories`.
+**Words to grep**: `zmenu`, `menu`, `Menus`, `typed`, `inventories`. `typed` also matches comments like "whoever typed it": ignore those.
 
-**When both hooks are gone**, also delete what only they used: the generic `hook(...)` helper in `FoliatePlugin` and the imports it needed, the `withHooks` value and the `-Phooks` property in `build.gradle.kts` with `testServerPlugins`, `expectedModules`' `if (withHooks)`, the `hooks` matrix of the smoke test job in `build.yml`, `core/placeholder/` if nothing registers a placeholder any more, and the page [Optional integrations](Optional-integrations).
+**When both hooks are gone**, also delete what only they used:
+- `FoliatePlugin`: the generic `hook(...)` helper and the imports it needed (`Module`, `Supplier`, `@Nullable` if nothing else uses it).
+- `build.gradle.kts`: the `withHooks` value and the `-Phooks` property, `testServerPlugins` **and its two uses** (`downloadPlugins(testServerPlugins)` in the `runServer` block and in `runPaper.folia.registerTask`) with the `DownloadPluginsSpec` import, the `if (withHooks)` of `expectedModules`, and the comments about optional integrations.
+- `build.yml`: the `hooks` matrix of **both** the smoke test and the connected-client job (without it each runs twice for nothing); in `.github/scripts/client-test.sh`, `HOOKS` and `-Phooks=$HOOKS`.
+- `CLAUDE.md` and `SelfTest`: sentences about optional hooks. `ArchitectureTest`: `hooks` in `GROUPS` if no package is left under `hooks/`.
 
 ### The profile, and the database
 
@@ -123,11 +129,12 @@ The profile example needs the database; the database alone has no user in the te
 - `commands/Permissions`: `COMMAND_PROFILE` and `COMMAND_PROFILE_OTHERS`; `build.gradle.kts`: their two permissions. `lang/en.yml` and `lang/fr.yml`: `command.profile` and `profile:`.
 - `selftest/SelfTest`: `profileCommandRuns` and its call, `"foliate profile"` in `commandsAreRegistered`; for the database, the `Database` constructor parameter and field, and `databaseAnswers`.
 - `RootCommandTest`: the `ProfileSummary` import, the `profiles` field, the `ProfileCommand` line and the `profile…` tests, and `COMMAND_PROFILE_OTHERS` in `administrationPermissionsAreForOperatorsOnly`.
-- `PluginConfig`: the `storage` field, its comment, getter, import and `validate()` call. `PluginConfigTest`: the `storage:` cases and assertions. `config-reference.yml`: the `storage:` section.
-- `build.gradle.kts`: `"storage"` and `"profiles"` in `expectedModules`; for the database, `implementation(libs.hikaricp)`, `testRuntimeOnly(libs.sqlite.jdbc)`, `testRuntimeOnly(libs.mysql.connector)` and the `mysql…` inputs of the test task. `gradle/libs.versions.toml`: `hikaricp`, `sqlite-jdbc`, `mysql-connector`. `renovate.json`: the `sqlite-jdbc` rule.
-- `ScoreboardSettings` and `config-reference.yml` mention `<papi:foliate_joins>`, the placeholder `ProfileModule` registers: change the example.
+- `PluginConfig`: the `storage` field, its comment, getter, import and `validate()` call. `PluginConfigTest`: the `storage:` cases and assertions (`settingsLeftEmptyKeepTheirDefault` loops over the empty settings of all sections: it is left with the ones you kept). `config-reference.yml`: the `storage:` section.
+- `build.gradle.kts`: `"storage"` and `"profiles"` in `expectedModules`; for the database, `implementation(libs.hikaricp)`, `testRuntimeOnly(libs.sqlite.jdbc)`, `testRuntimeOnly(libs.mysql.connector)` and the `mysql…` inputs of the test task. `gradle/libs.versions.toml`: `hikaricp`, `sqlite-jdbc`, `mysql-connector`. `renovate.json`: the `sqlite-jdbc` rule (the whole rule: it has no other package).
+- **If you kept the scoreboard**: `ScoreboardSettings` and `config-reference.yml` mention `<papi:foliate_joins>`, the placeholder `ProfileModule` registers: change the example.
+- **If PlaceholderAPI is gone**, nothing else uses the placeholder registry: delete `core/placeholder/` and its test, the `placeholders` variable and the line `placeholders.register("version", ...)` in `FoliatePlugin`, and `Clock` (the import and the argument) if nothing else needs it.
 
-**CI**: the **Storage on MySQL and MariaDB** job (`database-test`). In the connected-client job, the checks of the profile go with the module (nothing to edit: a module that implements `PlayerCheck` is gone with its package).
+**CI**: the **Storage on MySQL and MariaDB** job (`database-test`), and in `build.yml` the comment of the connected-client job that mentions a saved profile. In that job the checks of the profile go with the module (nothing to edit: a module that implements `PlayerCheck` is gone with its package); what is left of it checks the language of the messages.
 
 **Docs**: README (features, status), changelog, [Releasing](Releasing) (the "Outbound connections" statement becomes "connects to nothing"), wiki page [Storage and player data](Storage-and-player-data) and the profile command in [Commands](Commands).
 
@@ -140,10 +147,16 @@ Build, run the smoke test, and look for words you may have missed:
 ```bash
 ./gradlew build
 ./gradlew runFolia -PselfTest=true -PacceptEula=true
-git grep -n -i -E "scoreboard|fastboard|placeholder|zmenu|menu|profile|storage|database|hikari|sqlite|mysql"
+git grep -n -i -E "scoreboard|fastboard|papi|placeholderapi|PlaceholderRegistry|zmenu|menu|profile|storage|database|hook|integration|softdepend|hikari|sqlite|mysql|mariadb"
 ```
 
-What the grep shows should be what you kept on purpose. `core/` is yours now too: with the hooks and the database gone, `core/placeholder/` and the `hook(...)` helper may be dead, and a class nobody uses compiles without a word.
+What the grep shows should be what you kept on purpose. Expect, and ignore: `enforce-secure-profile` in `build.gradle.kts` (the offline-mode setting of the client test), `ConfigMigrator` and `MIGRATIONS` if you add `migration` to the words (they are the configuration's, not the database's), and nothing for `placeholder` alone: grep `PlaceholderRegistry`, since Adventure's `Placeholder.unparsed(...)` is used all over for messages.
+
+`core/` is yours now too: with the hooks and the database gone, `core/placeholder/` and the `hook(...)` helper are dead, and a class nobody uses compiles without a word.
+
+### What CI looks like when you are done
+
+For the smallest plugin: `build`, the smoke test (no `hooks` matrix any more), and the connected-client job (no `hooks` matrix and no typed variant; what is left of it checks the language of the messages, so delete it too if a ten-minute job is more than you want). `release.yml` needs no change. Read [Releasing](Releasing) for what each job does.
 
 ## Target another Minecraft version
 
@@ -157,9 +170,13 @@ The line the template targets is set in `gradle/libs.versions.toml`, and three t
 
 Then, where the line is written by hand:
 
-- `renovate.json`: `allowedVersions` (`/^26\.2\.build\./`), which keeps Renovate on the line;
-- the Minecraft badge and the requirements in `README.md`;
-- if you kept the connected-client job, `SPECIFICS_VERSION` and `SPECIFICS_SHA256` in `.github/scripts/client-test.sh` (the jar of the client mod is named after the Minecraft version).
+- `renovate.json`: `allowedVersions` (`/^26\.2\.build\./`), which keeps Renovate on the line, and the text of the rule's `description`;
+- the comment on `mockbukkit` in `gradle/libs.versions.toml` (the artifact name);
+- the Minecraft badge and the requirements in `README.md` (and its status paragraph, if it still says 26.2);
+- the examples that name a version: `Platform` (a Javadoc) and the `"Test 26.2"` in `RootCommandTest`;
+- if you kept the connected-client job, `SPECIFICS_VERSION` and `SPECIFICS_SHA256` in `.github/scripts/client-test.sh`: the first is the **client mod's own version** (the jar is named `hmc-specifics-<minecraft>-<mod version>-fabric-release.jar`), and the checksum changes with the jar. Look at the mod's releases first: a jar for the new line may not exist yet. Compute the checksum with `curl -L <url> | shasum -a 256`.
+
+Find the hand-written ones with `git grep -n '26\.2'`.
 
 `apiVersion` in `plugin.yml`, the test server and the version the client test downloads all follow `minecraft` by themselves.
 

@@ -51,11 +51,15 @@ Run the command through a Brigadier dispatcher, as a player:
 
 ```java
 @BeforeEach
-void setUp() {
+void setUp() throws Exception {
     server = MockBukkit.mock();
     plugin = MockBukkit.createMockPlugin();
     PluginYml.registerPermissions(server); // the permissions and defaults of your plugin.yml
-    // ... config.enable(); messages.enable(); so that messages are not shown as their key
+    ConfigService<PluginConfig> config = PluginConfig.service(directory, NOPLogger.NOP_LOGGER);
+    config.enable();
+    MessageService messages = new MessageService(
+            directory, getClass().getClassLoader()::getResourceAsStream, () -> config.get().defaultLocale(), NOPLogger.NOP_LOGGER);
+    messages.enable(); // without it a message is shown as its key
     dispatcher = new CommandDispatcher<>();
     dispatcher.getRoot().addChild(new RootCommand("foliate", List.of(new PingCommand(messages))).build());
 }
@@ -75,7 +79,7 @@ void pingAnswersToWhoMayUseIt() throws Exception {
 - **A command the sender may not use** throws `CommandSyntaxException` (the same "unknown command" a player gets): `assertThrows`.
 - **Grant a permission** with `player.addAttachment(plugin, Permissions.COMMAND_X, true)`; make an operator with `player.setOp(true)`.
 - **A command with an argument** is `dispatcher.execute("foliate pay Sam 4", source)`; suggestions are `dispatcher.getCompletionSuggestions(dispatcher.parse("foliate pay S", source)).get()`.
-- Messages come out as raw keys when `messages.enable()` was not called.
+- Messages come out as raw keys when `messages.enable()` was not called. `directory` is a `@TempDir Path` of the test class.
 
 `RootCommandTest` has more than a dozen of these.
 
@@ -97,7 +101,7 @@ assertEquals("Bonjour Alex", plain(messages.render(Locale.FRENCH, "greeting", Pl
 | a migration | tests that build the database | append the script to `ProfileModule.MIGRATIONS` (or your module's list): the tests read it |
 | a permission | `permissionConstantsAndPluginYmlDeclareTheSameNodes` | declare it in `Permissions` **and** in `build.gradle.kts` |
 | a message | `BundledLanguagesTest` | add it to every language |
-| a class in a new package | `ArchitectureTest` | add `package-info.java` with `@NullMarked`; keep to the layering ([Architecture](Architecture)) |
+| a class in a new package | `ArchitectureTest` | add `package-info.java` with `@NullMarked` (it checks that too); keep to the layering ([Architecture](Architecture)) |
 | a listener or a timer in the plugin | other tests, "Already mocking" | do not start the real plugin in tests ([above](#testing-a-command)) |
 
 ## The smoke test

@@ -26,9 +26,9 @@ The template hides the mechanics behind `Schedulers`: you say which context owns
 | Teleport with `schedulers.teleport`. | A teleport can cross regions, and `Entity#teleport` is broken on Folia. | `schedulers.teleport(entity, location)` |
 | Do not use the Bukkit scoreboard API. | It is not supported on Folia. | Packets, see [Scoreboard](Scoreboard) |
 | Do nothing to the world in `onDisable`. | Region tickers are already stopped. | Save data, synchronously; see [Modules](Modules) |
-| Do not wait for a reply on a thread that the reply needs. | The console's commands run on the global region: waiting there for work scheduled on the global region never ends. | Reply from the scheduler of whoever asked, see "Coming back to the sender" in [Scheduling](Scheduling) |
+| Do not wait for a reply on a thread that the reply needs. | The console's commands run on the global region: `future.get()` there on work scheduled on the global region never ends. | Reply from the scheduler of whoever asked, see "Coming back to the sender" in [Scheduling](Scheduling) |
 
-`ArchitectureTest` and the smoke test do not catch all of these. The code review has to.
+`ArchitectureTest` and the smoke test catch almost none of these rules: a threading mistake only shows on a real server, when that code runs. The code review has to catch the rest, and [Debugging](Debugging) shows what the mistake looks like.
 
 ## What it looks like when you break one
 

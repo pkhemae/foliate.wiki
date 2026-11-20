@@ -76,6 +76,8 @@ Things worth noticing:
 - **The text is a message key**, `tally.broken`, not a string: add it to `lang/en.yml` and the other languages (see [Messages](Messages)).
 - **No player text is ever parsed as MiniMessage**: `Placeholder.unparsed` for values.
 
+The imports of the module are the ones the code names: `dev.foliate.core.message.MessageService`, `dev.foliate.core.module.Module`, `dev.foliate.core.scheduler.EntityRetiredException` and `Schedulers`, `net.kyori.adventure.text.minimessage.tag.resolver.Placeholder`, and from Bukkit `Player`, `EventHandler`, `EventPriority`, `HandlerList`, `Listener`, `BlockBreakEvent`, `PlayerQuitEvent` and `Plugin`. The package needs a `package-info.java` with `@NullMarked` like every package (a test checks it).
+
 ## Register it
 
 In `FoliatePlugin#start`, with the other modules (dependencies first):
@@ -154,6 +156,8 @@ A few details of this test:
 - The messages need a language file: the test writes its own, so that it does not depend on the plugin's texts (a key the file lacks falls back to the built-in text).
 - `schedulers.tick(1)` runs what `executeOrRun` scheduled: `ManualSchedulers` never runs a task by itself. To check *which* context the module chose, assert on `schedulers.contextsUsed()`.
 - Do not load the real plugin (`MockBukkit.load(FoliatePlugin.class)`) in a test that adds players, unless you want every module of the plugin to react to them. The command tests read the permissions from `plugin.yml` instead; see "Testing a command" in [Testing](Testing).
+
+The test's imports, apart from JUnit and MockBukkit's `MockBukkit`, `ServerMock` and `PlayerMock`: `dev.foliate.PluginConfig`, `dev.foliate.core.config.ConfigService`, `dev.foliate.core.message.MessageService`, `dev.foliate.core.scheduler.ManualSchedulers` (it is in the test sources), `org.slf4j.helpers.NOPLogger`, and Adventure's `PlainTextComponentSerializer`.
 
 ## Check it on a real server
 
