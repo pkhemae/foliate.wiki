@@ -60,7 +60,28 @@ Nothing else changes: who sees `/foliate` follows from the subcommands' own perm
 
 ## Arguments
 
-`build` receives the node of the subcommand; add arguments with Brigadier as usual.
+`build` receives the node of the subcommand; add arguments with Brigadier as usual. `ProfileCommand` (`/foliate profile [player]`) is the worked example:
+
+```java
+// /foliate profile: the one who runs it
+node.executes(context -> { /* ... */ });
+// /foliate profile <player>: another player, with a permission of its own
+node.then(Commands.argument("player", StringArgumentType.word())
+        .requires(source -> source.getSender().hasPermission(Permissions.COMMAND_PROFILE_OTHERS))
+        .suggests((context, suggestions) -> { /* the online players */ })
+        .executes(context -> { /* ... */ }));
+```
+
+What it shows:
+
+- **An optional argument**: the node itself runs without it, and the argument is a child node.
+- **A permission on the argument only**: anyone may see their own profile (`foliate.command.profile`, everyone), and `foliate.command.profile.others` (operators) is needed to name a player. The same permission is needed to run the no-argument form as someone else (`/execute as`), otherwise it would be a way around it. `requires` on the child hides it from those who may not, but Brigadier asks for the suggestions without applying that requirement: the suggestion provider checks the permission itself.
+- **Suggestions**: here the names of the online players that start with what was typed.
+- **A read that cannot block**: the handler runs on the region of whoever typed it, so it reads the profile from the cache through `ProfileLookup` and never from the database. It reads another player's name and unique id, which is safe from any thread, and nothing of their body or location; anything more goes through the [schedulers](Scheduling).
+- **A feature reached through `core`**: commands depend on `core` only, so `ProfileLookup` and `ProfileSummary` live in `core.profile` and `ProfileModule` implements them, the same way `Menus` is implemented by the zMenu hook.
+- **Console and `/execute as`**: the executor is the player the command runs as; without one (the console) it asks for a name.
+
+The argument is a plain word matched with `getPlayerExact`. Paper also offers native argument types such as `ArgumentTypes.player()`, which accept selectors like `@p` and complete names by themselves:
 
 ```java
 node.then(Commands.argument("player", ArgumentTypes.player()).executes(context -> {
@@ -71,6 +92,8 @@ node.then(Commands.argument("player", ArgumentTypes.player()).executes(context -
     return Command.SINGLE_SUCCESS;
 }));
 ```
+
+A selector is resolved against the world, and on Folia the entities it finds can belong to other regions: if you use one, check what you then touch against [Scheduling](Scheduling). The template's example avoids the question by taking a name.
 
 ## Subcommands for some senders only
 
@@ -95,4 +118,5 @@ A handler runs on the region of whoever typed the command, or on the global regi
 | --- | --- | --- |
 | `info` | `foliate.command.info` | operators |
 | `reload` | `foliate.command.reload` | operators |
+| `profile` | `foliate.command.profile`, and `foliate.command.profile.others` to name a player | everyone, and operators; only exists when the database is running |
 | `menu` | `foliate.command.menu` | everyone; only exists when zMenu is installed |

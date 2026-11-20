@@ -49,7 +49,7 @@ starts a real Folia server, lets the plugin test itself, stops the server, and f
 - an entity timer stops when cancelled;
 - a teleport requested from another thread moves the entity;
 - work for a removed entity is rejected;
-- the command is registered, the database answers, and every module reloads;
+- the commands are registered and run, the database answers, and every module reloads;
 - every expected module is enabled, and the plugin logged no error.
 
 CI runs it on every pull request, with and without the optional plugins. `./gradlew runServer -PselfTest=true` does the same on Paper.
