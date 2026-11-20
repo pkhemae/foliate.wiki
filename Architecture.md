@@ -16,7 +16,7 @@ core/                                knows nothing of the plugin
 
 | Part | What it holds | Can depend on |
 | --- | --- | --- |
-| `core/` | Reusable infrastructure: scheduling, the module lifecycle, configuration loading, messages, the database, YAML, and the small interfaces that features expose to each other | itself |
+| `core/` | Reusable infrastructure: scheduling, the module lifecycle, configuration loading, messages, the database, the machinery for per-player data, YAML, and the small interfaces that features expose to each other | itself |
 | `modules/` | The plugin's features, one package each: `scoreboard`, `profile` | `core` and itself |
 | `hooks/` | Integrations with other plugins, one package each: `placeholderapi`, `zmenu` | `core` and itself |
 | `commands/` | `RootCommand` and one class per subcommand | `core` |

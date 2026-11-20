@@ -51,6 +51,7 @@ dev.foliate
 │   ├── message/         MessageService
 │   ├── storage/         Database, Migrations, StorageSettings
 │   ├── placeholder/     PlaceholderRegistry
+│   ├── player/          PlayerStore: data kept per player, loaded before they exist and saved in order
 │   ├── profile/         ProfileLookup: what other parts may read of a player's profile
 │   ├── menu/            Menus
 │   └── yaml/            Yaml, the one YAML dialect for the plugin's files

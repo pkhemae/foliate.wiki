@@ -57,12 +57,12 @@ Scripts run once, in order, and are recorded in a history table by their **posit
 
 ## Per-player data
 
-`ProfileModule` is the pattern for any data attached to a player. Its rules:
+Any data attached to a player needs the same machinery on Folia, and `core.player.PlayerStore<T>` is that machinery, written once. `ProfileModule` is its first user. The rules it follows:
 
-1. **Load before the player exists.** The pre-login event runs off the tick threads, so it can wait for the database. The profile waits for the join; a login that never joins (banned, dropped) is forgotten after five minutes, and a join that finds nothing fresh loads the profile again in the background.
-2. **Read from the cache only.** Events, commands and placeholders read an immutable profile from a concurrent map, and never block.
-3. **Write behind, in order.** A change replaces the cached profile at once and is saved on a storage thread. Every read and write for one player is queued behind the previous one, so a late save can never overwrite a newer one.
-4. **Never invent data.** When the stored profile is not known yet, wait for it: saving a fresh one would erase the real one.
+1. **Load before the player exists.** The pre-login event runs off the tick threads, so it can wait for the database. The value waits for the join; a login that never joins (banned, dropped) is forgotten after five minutes, and a join that finds nothing fresh loads the value again in the background.
+2. **Read from the cache only.** Events, commands and placeholders read an immutable value from a concurrent map, and never block.
+3. **Write behind, in order.** A change replaces the cached value at once and is saved on a storage thread. Every read and write for one player is queued behind the previous one, so a late save can never overwrite a newer one.
+4. **Never invent data.** When the stored value is not known yet, wait for it: saving a fresh one would erase the real one.
 5. **Flush on shutdown.** The last saves are queued like the others, then waited for, before the database closes.
 
 Read a profile from anywhere, on any thread:
@@ -71,9 +71,187 @@ Read a profile from anywhere, on any thread:
 profiles.find(player.getUniqueId()).ifPresent(profile -> /* ... */);
 ```
 
-### Extend it or copy it?
+### What a store needs from you
 
-The machinery is about three hundred lines: the pre-login load, the cache, the ordered saves, the shutdown flush. **Do not copy it.** One more value per player belongs in the profile: extend it. A table that is not one row per player (a shop's items, a log) is a new module with its own table and migration, which does not need the player cache.
+Three small things, none of them about threads:
+
+| You write | It is | What it says |
+| --- | --- | --- |
+| a **record** implementing `PlayerData` | immutable, with the player's `id()` | what is kept |
+| a **`PlayerRepository<T>`** | plain JDBC | `find` and `save` (insert or update) of one player's row |
+| a **`PlayerLifecycle<T>`** | three methods | `create` (a player never seen), `joined` (the value for this session), `left` (the value to save when they quit) |
+
+The profile's lifecycle counts a join and updates the name at `joined`, and records when the player was last seen at `left`. A dataset with nothing to do at those moments returns the value unchanged.
+
+### Extend the profile, or write a store?
+
+- **One more value per player, read with the profile** (a balance, a rank, a counter): extend the profile, below. Six small changes, none in the machinery.
+- **An independent dataset** (homes, quest progress, a kit's cooldowns), with its own table: a store of its own, in its own module. It loads and saves independently, fails independently, and goes away with its module.
+
+Do not copy `ProfileModule`: give a new store the three things above.
+
+### Keep another kind of data per player
+
+Here a home per player, whole: a module that owns a store (`modules/homes/`).
+
+**1. The table**, `migrations/002_create_homes.sql`:
+
+```sql
+CREATE TABLE foliate_homes (
+    id VARCHAR(36) PRIMARY KEY,
+    world VARCHAR(64) NOT NULL,
+    x DOUBLE NOT NULL,
+    y DOUBLE NOT NULL,
+    z DOUBLE NOT NULL
+);
+```
+
+**2. The value:**
+
+```java
+public record Home(UUID id, String world, double x, double y, double z) implements PlayerData {
+
+    /** The value of a player who has not set a home yet. */
+    static Home none(UUID id) {
+        return new Home(id, "", 0, 0, 0);
+    }
+
+    public boolean isSet() {
+        return !world.isEmpty();
+    }
+}
+```
+
+**3. The SQL:**
+
+```java
+final class HomeRepository implements PlayerRepository<Home> {
+
+    @Override
+    public Optional<Home> find(Connection connection, UUID id) throws SQLException {
+        try (PreparedStatement select =
+                connection.prepareStatement("SELECT world, x, y, z FROM foliate_homes WHERE id = ?")) {
+            select.setString(1, id.toString());
+            try (ResultSet row = select.executeQuery()) {
+                return row.next()
+                        ? Optional.of(new Home(id, row.getString("world"), row.getDouble("x"), row.getDouble("y"), row.getDouble("z")))
+                        : Optional.empty();
+            }
+        }
+    }
+
+    /** Update first: "upsert" syntax differs between SQLite and MySQL. */
+    @Override
+    public void save(Connection connection, Home home) throws SQLException {
+        try (PreparedStatement update =
+                connection.prepareStatement("UPDATE foliate_homes SET world = ?, x = ?, y = ?, z = ? WHERE id = ?")) {
+            update.setString(1, home.world());
+            update.setDouble(2, home.x());
+            update.setDouble(3, home.y());
+            update.setDouble(4, home.z());
+            update.setString(5, home.id().toString());
+            if (update.executeUpdate() > 0) {
+                return;
+            }
+        }
+        try (PreparedStatement insert = connection.prepareStatement(
+                "INSERT INTO foliate_homes (id, world, x, y, z) VALUES (?, ?, ?, ?, ?)")) {
+            insert.setString(1, home.id().toString());
+            insert.setString(2, home.world());
+            insert.setDouble(3, home.x());
+            insert.setDouble(4, home.y());
+            insert.setDouble(5, home.z());
+            insert.executeUpdate();
+        }
+    }
+}
+```
+
+**4. The module**, which owns the store and starts and stops it:
+
+```java
+public final class HomesModule implements Module {
+
+    /** The SQL scripts of this module: append them to the list the plugin gives to the Database. */
+    public static final List<String> MIGRATIONS = List.of("002_create_homes.sql");
+
+    private final Database database;
+    private final PlayerStore<Home> store;
+
+    public HomesModule(Plugin plugin, Database database, MessageService messages, Logger logger, Clock clock) {
+        this.database = database;
+        this.store = new PlayerStore<>(
+                "home",
+                plugin,
+                database,
+                new HomeRepository(),
+                new PlayerLifecycle<>() {
+                    @Override
+                    public Home create(UUID id, String name, long now) {
+                        return Home.none(id);
+                    }
+
+                    @Override
+                    public Home joined(Home stored, String name, long now) {
+                        return stored; // nothing to update when they join
+                    }
+
+                    @Override
+                    public Home left(Home session, long now) {
+                        return session; // nor when they leave
+                    }
+                },
+                () -> messages.render(Locale.ROOT, "homes.load-failed"), // what a player is told if their data cannot be loaded
+                logger,
+                clock);
+    }
+
+    @Override
+    public String name() {
+        return "homes";
+    }
+
+    @Override
+    public void enable() throws ModuleSkippedException {
+        if (!database.isRunning()) {
+            throw new ModuleSkippedException("it needs the database, which is not running");
+        }
+        store.enable();
+    }
+
+    @Override
+    public void disable() {
+        store.disable();
+    }
+
+    /** The home of an online player, when they have set one. Safe from any thread, never blocks. */
+    public Optional<Home> home(UUID id) {
+        return store.find(id).filter(Home::isSet);
+    }
+
+    /** Sets the home of an online player to a location. Safe from any thread, never blocks. */
+    public boolean set(UUID id, Location where) {
+        String world = where.getWorld().getName();
+        return store.update(id, home -> new Home(id, world, where.getX(), where.getY(), where.getZ())).isPresent();
+    }
+}
+```
+
+**5. Wire it** in `FoliatePlugin#start`, after the database. `Database` takes one list of scripts, in order, whatever module owns them:
+
+```java
+List<String> migrations = Stream.of(ProfileModule.MIGRATIONS, HomesModule.MIGRATIONS)
+        .flatMap(List::stream)
+        .toList();
+Database database = new Database(getDataPath(), () -> config.get().storage(), migrations, getSLF4JLogger());
+modules.register(database);
+// ...
+modules.register(new HomesModule(this, database, messages, getSLF4JLogger(), Clock.systemUTC()));
+```
+
+and the message in `lang/en.yml` and `lang/fr.yml`: `homes: load-failed: "<red>Your data could not be loaded. Please try again in a moment."`.
+
+A command or a listener reads and changes homes through a narrow interface of `core` that `HomesModule` implements, like `ProfileLookup` (see [Architecture](Architecture)); and the tests of the machinery are already written: `PlayerStoreTest` covers what the store guarantees, so yours only test what is yours: here, that a home that was set is kept and survives a return (set it, disconnect the player, add them again, read it back).
 
 ### Add a value to the profile
 
@@ -94,7 +272,7 @@ Changing a profile is a read, a computation and a write. Two threads doing it at
 profiles.update(player.getUniqueId(), profile -> profile.withBalance(profile.balance() + 10));
 ```
 
-It returns the new profile, or empty when the player is not online, and can be called from any thread. A command or a listener does not import `ProfileModule` (a feature never depends on another, see [Architecture](Architecture)): give them a narrow interface in `core/profile` that `ProfileModule` implements, as `ProfileLookup` does for reading:
+It is `PlayerStore#update`, which `ProfileModule` and any other store offer. It returns the new profile, or empty when the player is not online, and can be called from any thread. A command or a listener does not import `ProfileModule` (a feature never depends on another, see [Architecture](Architecture)): give them a narrow interface in `core/profile` that `ProfileModule` implements, as `ProfileLookup` does for reading:
 
 ```java
 // core/profile/Progress.java

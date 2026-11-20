@@ -122,7 +122,7 @@ Remove them one at a time, and run `./gradlew build` after each. The quickest ch
 
 The profile example needs the database; the database alone has no user in the template. Remove them together, or keep both.
 
-**Delete**: `modules/profile/`, `core/profile/`, `commands/ProfileCommand.java`, `src/main/resources/migrations/`, and the tests of the profile (`ProfileModuleTest`, `ProfileStorageOnMysqlTest`, …). For the database: `core/storage/`, its tests and `src/test/resources/migrations/`.
+**Delete**: `modules/profile/`, `core/profile/`, `commands/ProfileCommand.java`, `src/main/resources/migrations/`, and the tests of the profile (`ProfileModuleTest`, `ProfileRepositoryTest`, `ProfileStorageOnMysqlTest`, …). `core/player/` (`PlayerStore`) is the machinery the profile uses: keep it, with its test and `src/test/resources/migrations/001_create_visits.sql`, if you will keep data per player of your own; delete all three with the profile otherwise. For the database: `core/storage/`, its tests and `src/test/resources/migrations/`.
 
 **Edit**
 - `FoliatePlugin`: the imports; the `Database` lines and `modules.register(database)`; the `profiles` lines; the `if (modules.enabledNames().contains(profiles.name()))` block that adds `ProfileCommand`; the `database` argument of `new SelfTest(...)`.
