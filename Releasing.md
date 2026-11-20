@@ -18,19 +18,9 @@ A tag with a suffix, such as `v1.2.0-rc.1`, is published as a pre-release.
 
 Before tagging, move the entries under "Unreleased" in `CHANGELOG.md` to a section for the new version. `gradle.properties` keeps the next snapshot version: bump it after a release.
 
-## The update check
-
-Installed copies ask GitHub once at startup for the latest release of the repository and say so in the console when it is newer. Pre-releases are never announced. Administrators can turn it off with `update-check: false`.
-
 ## Outbound connections
 
-Hangar and Modrinth require a plugin to say what it connects to. Tell your users about these on your download page:
-
-| Connection | Setting | What is sent |
-| --- | --- | --- |
-| Update check, to the GitHub API at startup | `update-check` | nothing beyond what any request reveals: the server's address and Java's user agent |
-
-The setting is read at startup. Anything you add that connects out, usage statistics for instance, belongs in this table too. With MySQL or MariaDB the plugin also connects to the database server the administrator configured.
+Hangar and Modrinth require a plugin to say what it connects to, and your users want to know. The template connects to nothing of its own: only the database server the administrator configures, when it uses MySQL or MariaDB. Anything you add that connects out (an update check, usage statistics) belongs on your download page.
 
 ## Dependency updates
 

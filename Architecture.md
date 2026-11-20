@@ -17,7 +17,7 @@ core/                                knows nothing of the plugin
 | Part | What it holds | Can depend on |
 | --- | --- | --- |
 | `core/` | Reusable infrastructure: scheduling, the module lifecycle, configuration loading, messages, the database, YAML | itself |
-| `modules/` | The plugin's features, one package each: `scoreboard`, `profile`, `update` | `core` and itself |
+| `modules/` | The plugin's features, one package each: `scoreboard`, `profile` | `core` and itself |
 | `hooks/` | Integrations with other plugins, one package each: `placeholderapi`, `zmenu` | `core` and itself |
 | `commands/` | `RootCommand` and one class per subcommand | `core` |
 | `selftest/` | What the [smoke test](Testing) runs on a real server | `core` |

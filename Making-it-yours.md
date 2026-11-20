@@ -10,7 +10,7 @@
 | --- | --- |
 | `newName` | the plugin name, the class names (`SkylandsPlugin`), the command (`/skylands`), the permission nodes, the placeholder identifier, the table names |
 | `newGroup` | the base package and its source folders |
-| `newRepository` | the GitHub repository the website and the update check point to |
+| `newRepository` | the GitHub repository the website and the links point to |
 
 It checks its inputs before touching anything, refuses to run with uncommitted changes, and removes itself from the build when done. Run it once, on a clean checkout, before writing any code of your own, then run `./gradlew build`. Should a rename go wrong, `git checkout . && git clean -fd` brings the tree back.
 
@@ -28,7 +28,6 @@ A feature is its package, the tests of that package, its line in `FoliatePlugin`
 
 | Feature | Also remove |
 | --- | --- |
-| `modules/update` | the `updateCheck` setting of `PluginConfig`; `updates` in `expectedModules` |
 | `modules/scoreboard` | the `scoreboard` field of `PluginConfig`; the `fastboard` dependency; `scoreboard` in `expectedModules` |
 | `modules/profile` | `profiles` in `expectedModules`; its migration script `001_create_profiles.sql` and its entry in the list given to `Database` |
 | `core/storage` (with `modules/profile`) | the `Database` lines in `FoliatePlugin` and in `SelfTest`; the `storage` field of `PluginConfig`; the `hikaricp` and `sqlite-jdbc` dependencies; `storage` in `expectedModules` |
