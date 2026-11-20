@@ -37,4 +37,4 @@ Each player's board is created, refreshed and removed only from that player's ow
 
 ## Not verified
 
-FastBoard does not officially declare Folia support. It initialises correctly on Folia 26.2, but the sidebar has not been seen drawing for a connected player yet. If it turns out not to work, [scoreboard-library](https://github.com/vytskalt/scoreboard-library) declares Folia support and can replace it behind the `SidebarBoard` interface.
+FastBoard does not officially declare Folia support. It initialises correctly on Folia 26.2, and a connected client in CI gets its board created and refreshed without error; a headless client draws nothing, so the picture itself has not been seen. If it turns out not to work, [scoreboard-library](https://github.com/vytskalt/scoreboard-library) declares Folia support and can replace it behind the `SidebarBoard` interface.

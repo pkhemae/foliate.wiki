@@ -66,4 +66,4 @@ A profile is immutable: to change it, make a new one and save it, as `PlayerProf
 
 ## Not verified
 
-Only SQLite has been exercised, not MySQL or MariaDB. The login, join and quit flow has not been run with a connected player on Folia.
+Only SQLite has been exercised, not MySQL or MariaDB. The login, join and quit flow runs once with a connected client in CI; a second join of the same player does not ([#56](https://github.com/pkhemae/foliate/issues/56)).

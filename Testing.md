@@ -62,4 +62,17 @@ Add a step to the chain in `SelfTest#run`. When you add a module the smoke test 
 
 ### What it cannot see
 
-It connects no player. Anything that needs one, such as the sidebar drawing or a menu opening, is out of its reach.
+On its own it connects no player. That is the next section.
+
+## With a connected client
+
+CI also runs `.github/scripts/client-test.sh`. It starts the test server with `-PselfTest=true -PclientTest=true`, which puts the server in offline mode and makes the self-test wait for a player, then joins with the real Minecraft client, run headlessly by [HeadlessMC](https://github.com/headlesshq/headlessmc) with an offline account (HeadlessMC only allows one in CI, and `-PclientTest` refuses to run outside it). The self-test then checks that:
+
+- every module that implements `PlayerCheck` did its part for the player (the sidebar has a board, the profile is loaded and saved);
+- the example menu opens as the player, when zMenu is installed;
+- the client is still connected a few seconds later;
+- after the player is kicked, no module kept anything of them.
+
+To check something else for a connected player, implement `PlayerCheck` in the module: `problemWith(player)` after the join, `problemAfterQuit(id, name)` after the quit; each returns a sentence about what is wrong, or `null`. The self-test never has to know the module.
+
+The job downloads the Minecraft client from Mojang and falls under the EULA like the smoke test: remove it from the workflow if you do not agree. A headless client draws nothing, commands are run as the player and not typed by one, and a second join is not exercised ([#56](https://github.com/pkhemae/foliate/issues/56)).
