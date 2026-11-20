@@ -34,7 +34,7 @@ A feature is therefore a package plus one line in `FoliatePlugin` and one field 
 
 ## It is enforced
 
-`ArchitectureTest` reads the imports of every source file and fails, naming the file and the import, when a part reaches for something it may not depend on. A rule that nobody checks erodes, so a change that breaks the layout does not pass the build.
+`ArchitectureTest` reads every mention of the plugin's packages in the source files (plain, wildcard and static imports, and qualified names) and fails, naming the file and the reference, when a part reaches for something it may not depend on. A rule that nobody checks erodes, so a change that breaks the layout does not pass the build.
 
 ## Why this shape
 

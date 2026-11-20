@@ -50,7 +50,7 @@ Scripts run once, in order, and are recorded in a history table. Never edit a sc
 
 `ProfileModule` is the pattern to copy for any data attached to a player:
 
-1. **Load before the player exists.** The pre-login event runs off the tick threads, so it can wait for the database.
+1. **Load before the player exists.** The pre-login event runs off the tick threads, so it can wait for the database. The profile waits for the join; a login that never joins (banned, dropped) is forgotten after five minutes, and a join that finds nothing fresh loads the profile again in the background.
 2. **Read from the cache only.** Events, commands and placeholders read an immutable profile from a concurrent map, and never block.
 3. **Write behind, in order.** A change replaces the cached profile at once and is saved on a storage thread. Every read and write for one player is queued behind the previous one, so a late save can never overwrite a newer one.
 4. **Never invent data.** When the stored profile is not known yet, wait for it: saving a fresh one would erase the real one.

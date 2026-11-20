@@ -16,7 +16,7 @@ public int cooldownSeconds() {
 }
 ```
 
-On the next start, every server's `config.yml` gains `cooldown-seconds: 30` with its comment, in that section. A setting that belongs to no module, such as `debug`, goes in `PluginConfig` itself.
+On the next start, every server's `config.yml` gains `cooldown-seconds: 30` with its comment, in that section. A setting that belongs to no module goes in `PluginConfig` itself.
 
 Fields cannot be `final` (the library sets them by reflection), so there are no setters: a configuration is never modified after it is loaded. A getter of a collection must return a copy (`List.copyOf`).
 
