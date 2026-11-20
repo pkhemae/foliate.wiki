@@ -60,7 +60,7 @@ No class of the other plugin may be loaded when it is absent. Two things guarant
 
 ## Let the rest of the plugin use it
 
-Give the feature an interface in `core`, as `Menus` is for zMenu, and pass the hook where it is needed. `hook` returns `null` when the plugin is absent.
+Give the feature an interface in `contracts`, as `Menus` (`contracts.menu`) is for zMenu, and pass the hook where it is needed. The interface holds no code of the other plugin, so the rest of the plugin compiles and runs without it. `hook` returns `null` when the plugin is absent.
 
 ## On the test servers
 

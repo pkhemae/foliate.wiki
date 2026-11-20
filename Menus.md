@@ -21,7 +21,7 @@ Menus are rendered by [zMenu](https://github.com/Maxlego08/zMenu), an optional d
 
 ## Without zMenu
 
-The `Menus` object created in `FoliatePlugin` is `null` when zMenu is not installed. Check it before depending on it, as `FoliatePlugin` does before adding `MenuCommand`. The rest of the plugin only knows the `Menus` interface, never zMenu itself.
+The `Menus` object created in `FoliatePlugin` is `null` when zMenu is not installed. Check it before depending on it, as `FoliatePlugin` does before adding `MenuCommand`. The rest of the plugin only knows the `Menus` interface, in `contracts.menu`, never zMenu itself.
 
 ## For administrators
 

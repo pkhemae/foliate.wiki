@@ -110,7 +110,7 @@ assertEquals("Bonjour Alex", plain(messages.render(Locale.FRENCH, "greeting", Pl
 ./gradlew runFolia -PselfTest=true
 ```
 
-starts a real Folia server, lets the plugin test itself, stops the server, and fails unless everything went well. It checks that:
+starts a real Folia server with the self-test jar instead of the plugin jar, lets the plugin test itself, stops the server, and fails unless everything went well. It checks that:
 
 - each scheduler context runs on the right thread;
 - an entity timer stops when cancelled;
@@ -123,9 +123,23 @@ CI runs it on every pull request, with and without the optional plugins. `./grad
 
 It needs the Minecraft EULA accepted like any other run. The build and release workflows pass `-PacceptEula=true` instead of editing `run/eula.txt`; remove those steps from `.github/workflows/` if you do not agree to the EULA.
 
+### Where it lives
+
+The self-test is not in the plugin. It is a Gradle source set of its own, `src/selftest/java`, compiled against the plugin:
+
+| Class | What it does |
+| --- | --- |
+| `selftest/SelfTestPlugin` | extends `FoliatePlugin`. The plugin calls `started(Parts)` at the end of `onEnable` and `failedToStart(String)` when it gives up; both do nothing in the plugin. Here the first starts the self-test, the second logs the failure and stops the server, so the run fails at once instead of waiting for its timeout |
+| `selftest/SelfTest` | the steps, run on the real server |
+| `selftest/PlayerCheck` | what a module's check implements, for [a connected client](#with-a-connected-client) |
+| `MessageCheck`, `ProfileCheck`, `ScoreboardCheck` | one check per module, each in the package of the module it checks (`core/message`, `modules/profile`, `modules/scoreboard`) |
+| `core/player/PlayerStoreChecks` | what the check of any module that keeps a `PlayerStore` shares: a store is a part of a module and has no check of its own |
+
+The task `selfTestJar` builds `build/selftest/…-selftest.jar`: the plugin jar, entry for entry, plus the self-test, with a `plugin.yml` whose `main` is `SelfTestPlugin`. So the smoke test runs exactly what is released, and what is released contains no test code. `runFolia` and `runServer` install that jar with `-PselfTest=true` and the plugin jar otherwise; `./gradlew build` builds it too (`check` depends on it), so a self-test that no longer compiles fails the build. **Never install it on a server**: it loads the spawn chunk, reloads every module and stops the server.
+
 ### Extend it
 
-Add a step to the chain in `SelfTest#run`; it runs on the real server, on the scheduler you give it. When you add a module the smoke test should insist on, add its name to `expectedModules` in `build.gradle.kts`: a module that silently failed to start then fails the run, which is the reminder.
+Add a step to the chain in `SelfTest#run`, in `src/selftest/java`; it runs on the real server, on the scheduler you give it. When you add a module the smoke test should insist on, add its name to `expectedModules` in `build.gradle.kts`: a module that silently failed to start then fails the run, which is the reminder.
 
 ```java
 .thenCompose(ignored -> schedulers.global().run(this::pingIsRegistered))
@@ -150,12 +164,28 @@ On its own it connects no player. That is the next section.
 CI also runs `.github/scripts/client-test.sh`. It starts the test server with `-PselfTest=true -PclientTest=true`, which puts the server in offline mode and makes the self-test wait for a player, then joins with the real Minecraft client, run headlessly by [HeadlessMC](https://github.com/headlesshq/headlessmc) with an offline account (HeadlessMC only allows one in CI, and `-PclientTest` refuses to run outside it). There are two visits, as the same player: a client set to English, then one set to French (`-PclientLanguages`). For each, the self-test checks that:
 
 - the client reports the language it was set to;
-- every module that implements `PlayerCheck` did its part for the player: the scoreboard has a board, the profile is loaded, saved and counted again on the return, the messages are in the player's language (a player must not be served the default language's text when their own has one);
+- every module that has a check did its part for the player: the scoreboard has a board, the profile is loaded, saved and counted again on the return, the messages are in the player's language (a player must not be served the default language's text when their own has one);
 - the example menu opens, when zMenu is installed;
 - the client is still connected a few seconds later;
 - after the player is kicked, no module kept anything of them.
 
-To check something else for a connected player, implement `PlayerCheck` in the module: `problemWith(player, visit)` after the join, `problemAfterQuit(id, name)` after the quit; each returns a sentence about what is wrong, or `null`. The self-test never has to know the module.
+### Check a module for a connected player
+
+A module's check is a class that implements `PlayerCheck`: `problemWith(player, visit)` is called after the join, `problemAfterQuit(id, name)` after the quit (its default returns `null`). Each returns a sentence about what is wrong, naming the player, or `null`. Both run off the tick threads: they may block, and must not touch the world or the player's body. `SelfTest` never has to know the module.
+
+`ScoreboardCheck` is the shortest example. Yours takes three steps:
+
+1. **In the module, a package-private accessor** for what the check needs, such as `ScoreboardModule#hasBoard(UUID)`. It stays out of the module's public API.
+2. **The check, in the module's package but in `src/selftest/java`**, for instance `src/selftest/java/dev/foliate/modules/tally/TallyCheck.java`. Being in the same package is what lets it call the accessor; being in this source set keeps it out of the plugin jar. Do not give it a `package-info.java`: the module's covers the package, and a second would be a duplicate entry in the jar (`ArchitectureTest` and `selfTestJar` both refuse it). A package that exists only in `src/selftest` needs its own, with `@NullMarked`, like any other.
+3. **Register it by hand** in `SelfTestPlugin#checks`, which creates one check per enabled module of that type:
+
+   ```java
+   modules.enabledOf(TallyModule.class).forEach(tally -> checks.add(new TallyCheck(tally)));
+   ```
+
+A check can have unit tests like any other class: `src/test` sees the self-test's classes, and `ScoreboardModuleTest` tests `ScoreboardCheck`. A module that keeps data in a `PlayerStore` can reuse `PlayerStoreChecks` (loaded, saved, gone after the quit), as `ProfileCheck` does.
+
+When you delete a module, delete its check and its line in `SelfTestPlugin` too: the self-test no longer compiles otherwise, and `./gradlew build` fails in `compileSelftestJava`.
 
 ### The variant that types
 

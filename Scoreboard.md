@@ -36,7 +36,7 @@ Placeholder.unparsed("world", player.getWorld().getName()),
 `draw` can add a tag for anything it can read, but the scoreboard may not import another feature (see [Architecture](Architecture)): the profile cache, a balance, a rank. Two ways, from the least to the most work:
 
 1. **A placeholder.** Register it from the feature that owns the value, and use it in the scoreboard's lines with `<papi:...>`: nothing in `ScoreboardModule` changes. `ProfileModule` does this for the number of joins (`placeholders.register("joins", ...)`), so `<papi:foliate_joins>` works in `config.yml` as it is. It needs PlaceholderAPI to be installed, since the scoreboard reaches placeholders through it.
-2. **A tag of its own.** Give `ScoreboardModule` a narrow interface from `core` in its constructor, such as `ProfileLookup`, and add the tag in `draw`:
+2. **A tag of its own.** Give `ScoreboardModule` a narrow interface from `contracts` in its constructor, such as `ProfileLookup`, and add the tag in `draw`:
 
    ```java
    Placeholder.unparsed("joins", profiles.lookup(player.getUniqueId())

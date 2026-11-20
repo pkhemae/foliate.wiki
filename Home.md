@@ -2,7 +2,7 @@
 
 Foliate is a template for Minecraft plugins that run on [Folia](https://github.com/PaperMC/Folia). It targets Minecraft 26.2 and Java 25, and the same jar runs on Paper. These pages describe what the template provides and how to use it; for how Folia itself works, see the official [Folia overview](https://docs.papermc.io/folia/reference/overview/) and, in these pages, [Folia for Bukkit developers](Folia-for-Bukkit-developers).
 
-Everything under `modules/` and `hooks/` is example code you can delete: the minimum is `core/`, the plugin class and one command. [Making it yours](Making-it-yours) says how.
+Everything under `modules/` and `hooks/`, with the contracts they offer in `contracts/`, is example code you can delete: the minimum is `core/`, the plugin class and one command. [Making it yours](Making-it-yours) says how.
 
 ## I want to…
 

@@ -15,9 +15,21 @@ storage:
     username: foliate
     password: ''
     pool-size: 4
+    properties: {}
 ```
 
 Changes to this section apply after a restart. With `enabled: false` the plugin runs without a database and the features that need one turn themselves off.
+
+`properties` passes options to the MySQL driver as they are written, for what the section has no setting of its own: SSL, a time zone, a session variable. See the [Connector/J configuration properties](https://dev.mysql.com/doc/connector-j/en/connector-j-reference-configuration-properties.html) for the list.
+
+```yaml
+    properties:
+      sslMode: REQUIRED
+      connectionTimeZone: UTC
+      connectTimeout: 5000
+```
+
+Values are read as text, so `true` and `5000` need no quotes; a list or a section is refused, naming the option. One option is not yours to change: the plugin sets `useAffectedRows` to `false` after yours, because a save tells "no row to update" from the number of rows its update found. At debug level, HikariCP logs these options and hides only one named `password`: a secret passed here, such as `trustCertificateKeyStorePassword`, would be printed.
 
 ## Run a query
 
@@ -54,6 +66,25 @@ Database database = new Database(getDataPath(), () -> config.get().storage(), mi
 ```
 
 Scripts run once, in order, and are recorded in a history table by their **position** in the list: append, and never reorder or insert before a script that has shipped. Never edit one that has shipped. Keep them portable across SQLite and MySQL (`ALTER TABLE x ADD COLUMN y BIGINT NOT NULL DEFAULT 0` is), and keep each to one change: MySQL cannot roll back a script that fails halfway. The tests read the same list, so adding a script is one change.
+
+## Several servers on one database
+
+The servers of a network can share one MySQL or MariaDB database. Two things would go wrong if nothing took care of them, and the template does:
+
+- **Servers that start together.** Each would find the migrations missing and apply them at the same time as the others. On MySQL and MariaDB the migrations run under a named lock of the database server (`GET_LOCK`, named after the database): one server applies them, the others wait, then find them applied. A server that waits more than 60 seconds gives up, and its database does not start. SQLite is a file of one server and takes no lock. The lock is one MySQL server's: on a multi-primary cluster (Galera, Group Replication) each node has its own, and some Galera versions refuse `GET_LOCK`; start the servers one after the other there. Behind ProxySQL or MaxScale the lock pins the backend connection, which is what it needs. Do not set `autoReconnect`: a reconnection in the middle of the migrations drops the lock silently.
+- **A new player saved by two servers at once.** A save updates the row, and inserts it when there was none; "upsert" syntax differs between SQLite and MySQL, so it is done in two statements. Between the two, another server can insert the same player, and the insert then fails on the key. `ProfileRepository#save` recognises that error with `SqlErrors.isDuplicateKey` and updates again, instead of losing the save. **Copy this pattern in a repository of your own**: `HomeRepository` below does.
+
+### A player who switches server
+
+Each server keeps its own cache and saves behind it, and nothing hands a player's value from one server to the next. When a player moves from server A to server B, B loads the value at pre-login, which can come before A has saved what the player did there; with a proxy, B's login can even come before A's quit. B then starts from a value one session old, and its saves overwrite what A wrote. For the profile that is a join count one short or an old "last seen"; for a balance it is money lost.
+
+What you can do about it, from the least to the most work:
+
+- **Wait a little** before loading at pre-login on a network, a second or two, so that A's last saves have usually landed. It narrows the window, and guarantees nothing.
+- **A version column**: each save writes `version + 1` with `WHERE id = ? AND version = ?`. A save made from a stale value then updates no row, and you know it: load again and apply the change on top. It detects the problem rather than preventing it.
+- **A hand-off through the proxy**: A tells B, with plugin messages or a shared channel, when the player's last save is done, and B waits for it before loading. This is the only complete answer, and it needs code on the proxy side.
+
+A value that must never be wrong, such as money, is better kept out of the cache altogether: see "Limits to know" below.
 
 ## Per-player data
 
@@ -140,19 +171,14 @@ final class HomeRepository implements PlayerRepository<Home> {
         }
     }
 
-    /** Update first: "upsert" syntax differs between SQLite and MySQL. */
+    /**
+     * Update first: "upsert" syntax differs between SQLite and MySQL. When another server sharing
+     * the database inserted the row between the two, the insert fails on the key: update again.
+     */
     @Override
     public void save(Connection connection, Home home) throws SQLException {
-        try (PreparedStatement update =
-                connection.prepareStatement("UPDATE foliate_homes SET world = ?, x = ?, y = ?, z = ? WHERE id = ?")) {
-            update.setString(1, home.world());
-            update.setDouble(2, home.x());
-            update.setDouble(3, home.y());
-            update.setDouble(4, home.z());
-            update.setString(5, home.id().toString());
-            if (update.executeUpdate() > 0) {
-                return;
-            }
+        if (update(connection, home)) {
+            return;
         }
         try (PreparedStatement insert = connection.prepareStatement(
                 "INSERT INTO foliate_homes (id, world, x, y, z) VALUES (?, ?, ?, ?, ?)")) {
@@ -162,10 +188,29 @@ final class HomeRepository implements PlayerRepository<Home> {
             insert.setDouble(4, home.y());
             insert.setDouble(5, home.z());
             insert.executeUpdate();
+        } catch (SQLException e) {
+            if (!SqlErrors.isDuplicateKey(e) || !update(connection, home)) {
+                throw e;
+            }
+        }
+    }
+
+    /** @return false when there is no row to update */
+    private static boolean update(Connection connection, Home home) throws SQLException {
+        try (PreparedStatement update =
+                connection.prepareStatement("UPDATE foliate_homes SET world = ?, x = ?, y = ?, z = ? WHERE id = ?")) {
+            update.setString(1, home.world());
+            update.setDouble(2, home.x());
+            update.setDouble(3, home.y());
+            update.setDouble(4, home.z());
+            update.setString(5, home.id().toString());
+            return update.executeUpdate() > 0;
         }
     }
 }
 ```
+
+`SqlErrors` is in `core.storage`. On SQLite the duplicate cannot happen: one server writes, and the saves of one player are queued one after the other.
 
 **4. The module**, which owns the store and starts and stops it:
 
@@ -251,7 +296,7 @@ modules.register(new HomesModule(this, database, messages, getSLF4JLogger(), Clo
 
 and the message in `lang/en.yml` and `lang/fr.yml`: `homes: load-failed: "<red>Your data could not be loaded. Please try again in a moment."`.
 
-A command or a listener reads and changes homes through a narrow interface of `core` that `HomesModule` implements, like `ProfileLookup` (see [Architecture](Architecture)); and the tests of the machinery are already written: `PlayerStoreTest` covers what the store guarantees, so yours only test what is yours: here, that a home that was set is kept and survives a return (set it, disconnect the player, add them again, read it back).
+A command or a listener reads and changes homes through a narrow interface in `contracts` that `HomesModule` implements, like `ProfileLookup` (see [Architecture](Architecture)); and the tests of the machinery are already written: `PlayerStoreTest` covers what the store guarantees, so yours only test what is yours: here, that a home that was set is kept and survives a return (set it, disconnect the player, add them again, read it back).
 
 ### Add a value to the profile
 
@@ -260,7 +305,7 @@ Here a balance. Six small changes, none of them in the machinery:
 1. **A script**, `migrations/002_add_balance.sql`: `ALTER TABLE foliate_profiles ADD COLUMN balance BIGINT NOT NULL DEFAULT 0;`, appended to `ProfileModule.MIGRATIONS`.
 2. **The record**: add `long balance` to `PlayerProfile`, give it a value in `create` (`0`) and keep it in `joined` and `seen` (they copy the other fields), and add a method that makes the changed copy: `public PlayerProfile withBalance(long balance)`.
 3. **The SQL**, in `ProfileRepository`: the column in the `SELECT`, the `UPDATE` and the `INSERT`.
-4. **What commands may show**, if they do: add it to `ProfileSummary` in `core/profile` and to `ProfileModule#lookup`.
+4. **What commands may show**, if they do: add it to `ProfileSummary` in `contracts/profile` and to `ProfileModule#lookup`.
 5. **The tests**, which build profiles with the constructor and with `new ProfileSummary(...)`, so each call site needs the new argument: `ProfileModuleTest` (about ten calls, a `withJoins` helper and an `update` lambda), `ProfileStorageOnMysqlTest`, and `RootCommandTest` (`ProfileSummary`). Let the compiler list them. **`ProfileRepositoryTest` is the one to extend**: give the new field a different value in each profile it saves and reads back. Adding a column shifts the parameter numbers of the `UPDATE` (`update.setLong(2, ...)`), and a column forgotten in the `INSERT`, the `UPDATE` or the `SELECT` fails that test and no other.
 6. **Use it**, as below.
 
@@ -272,10 +317,10 @@ Changing a profile is a read, a computation and a write. Two threads doing it at
 profiles.update(player.getUniqueId(), profile -> profile.withBalance(profile.balance() + 10));
 ```
 
-It is `PlayerStore#update`, which `ProfileModule` and any other store offer. It returns the new profile, or empty when the player is not online, and can be called from any thread. A command or a listener does not import `ProfileModule` (a feature never depends on another, see [Architecture](Architecture)): give them a narrow interface in `core/profile` that `ProfileModule` implements, as `ProfileLookup` does for reading:
+It is `PlayerStore#update`, which `ProfileModule` and any other store offer. It returns the new profile, or empty when the player is not online, and can be called from any thread. A command or a listener does not import `ProfileModule` (a feature never depends on another, see [Architecture](Architecture)): give them a narrow interface in `contracts/profile` that `ProfileModule` implements, as `ProfileLookup` does for reading:
 
 ```java
-// core/profile/Progress.java
+// contracts/profile/Progress.java
 public interface Progress {
     /** Adds to the progress of an online player; returns the new total, or empty when they are not online. */
     OptionalInt add(UUID id, int amount);
@@ -297,9 +342,10 @@ Then `FoliatePlugin` hands the module to the command through that interface. Do 
 - **A crash loses what was not saved yet.** Saves are written behind: a change is in the cache at once and in the database a moment later. `disable()` flushes them, so a normal stop loses nothing; a killed process loses the last few moments.
 - **A change that touches two players is two saves.** Paying someone is a debit and a credit, each saved on its own: a crash between them keeps one and not the other. If that matters (money), do it in one transaction with `Database#submit`, on both rows at once, and do not use the cache for those values.
 - **The cache holds online players only.** `find` and `update` of an offline player are empty.
+- **Servers of a network do not hand a player over.** A player who switches server can start there with a value one session old: see [A player who switches server](#a-player-who-switches-server).
 
 `Database#call` runs a query on the calling thread: it is for startup work such as migrations and for tests that read the database back, never for a tick thread, and never to read what a queued write may be about to change.
 
 ## Not verified
 
-The login, join and quit flow runs with a connected client in CI, twice as the same player. Profile storage runs in CI on MySQL 8.4 and MariaDB 11.4 through the same `Database` and migrations as the plugin (`ProfileStorageOnMysqlTest`, which runs only when `FOLIATE_TEST_MYSQL_PORT` points at a server, so a plain `./gradlew build` skips it). The full plugin on a MySQL or MariaDB server has not been run.
+The login, join and quit flow runs with a connected client in CI, twice as the same player. Profile storage runs in CI on MySQL 8.4 and MariaDB 11.4 through the same `Database` and migrations as the plugin (`ProfileStorageOnMysqlTest`, which runs only when `FOLIATE_TEST_MYSQL_PORT` points at a server, so a plain `./gradlew build` skips it). The same test starts four `Database`s on one empty database at once and checks the migrations ran once, and makes an insert lose the race to another connection and checks the save is kept. The full plugin on a MySQL or MariaDB server has not been run, nor several real servers sharing one.
