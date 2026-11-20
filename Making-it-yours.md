@@ -31,7 +31,7 @@ A feature is its package, the tests of that package, its line in `FoliatePlugin`
 | --- | --- |
 | `modules/metrics` | the `metrics` setting of `PluginConfig`; the `bstats` dependency |
 | `modules/update` | the `updateCheck` setting of `PluginConfig`; `updates` in `expectedModules` |
-| `modules/sidebar` | the `sidebar` field of `PluginConfig`; the `fastboard` dependency; `sidebar` in `expectedModules` |
+| `modules/scoreboard` | the `scoreboard` field of `PluginConfig`; the `fastboard` dependency; `scoreboard` in `expectedModules` |
 | `modules/profile` | `profiles` in `expectedModules`; its migration script `001_create_profiles.sql` and its entry in the list given to `Database` |
 | `core/storage` (with `modules/profile`) | the `Database` lines in `FoliatePlugin` and in `SelfTest`; the `storage` field of `PluginConfig`; the `hikaricp` and `sqlite-jdbc` dependencies; `storage` in `expectedModules` |
 | `hooks/placeholderapi` | `PlaceholderAPI` in `softDepend`; its dependencies, its repository and its entry in `testServerPlugins`; `placeholderapi` in `expectedModules` |

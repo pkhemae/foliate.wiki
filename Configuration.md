@@ -1,13 +1,13 @@
 # Configuration
 
-`config.yml` is one file, but each part of the plugin owns its own section: a settings class next to the code that uses it, such as `SidebarSettings` in `modules/sidebar` or `StorageSettings` in `core/storage`. `PluginConfig`, next to `FoliatePlugin`, only composes these sections into the file. The file is generated from the classes, comments included, so they are the single place to edit.
+`config.yml` is one file, but each part of the plugin owns its own section: a settings class next to the code that uses it, such as `ScoreboardSettings` in `modules/scoreboard` or `StorageSettings` in `core/storage`. `PluginConfig`, next to `FoliatePlugin`, only composes these sections into the file. The file is generated from the classes, comments included, so they are the single place to edit.
 
 ## Add a setting
 
 To a part that already has settings, add a field to its class:
 
 ```java
-// modules/sidebar/SidebarSettings.java
+// modules/scoreboard/ScoreboardSettings.java
 @Comment("Seconds a player must wait between two uses.")
 private int cooldownSeconds = 30;
 

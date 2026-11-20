@@ -18,7 +18,7 @@ A placeholder can be requested from any thread, including a region that does not
 
 ## Use other plugins' placeholders
 
-In any message or sidebar line:
+In any message or scoreboard line:
 
 ```yaml
 greeting: "<prefix>Welcome <papi:player_name>, rank <papi:vault_rank>"

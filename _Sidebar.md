@@ -14,7 +14,7 @@
 - [Commands](Commands)
 - [Placeholders](Placeholders)
 - [Menus](Menus)
-- [Scoreboard sidebar](Scoreboard-sidebar)
+- [Scoreboard](Scoreboard)
 - [Storage and player data](Storage-and-player-data)
 - [Optional integrations](Optional-integrations)
 - [Testing](Testing)

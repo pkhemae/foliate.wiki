@@ -1,6 +1,6 @@
 # Modules
 
-A module is a self-contained part of the plugin with a lifecycle. Everything in Foliate is one: the configuration, the messages, the database, the sidebar, each hook.
+A module is a self-contained part of the plugin with a lifecycle. Everything in Foliate is one: the configuration, the messages, the database, the scoreboard, each hook.
 
 ```java
 public final class GreetingModule implements Module {

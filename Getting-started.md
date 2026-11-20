@@ -32,7 +32,7 @@ Always check a change on Folia, not only with `./gradlew build`: Paper and the u
 ## What you get on the server
 
 - `/foliate info`: the plugin version, the server and the enabled modules.
-- `/foliate reload`: reloads the configuration, the messages, the menus and the sidebar.
+- `/foliate reload`: reloads the configuration, the messages, the menus and the scoreboard.
 - `/foliate menu`: opens the example menu, when zMenu is installed.
 - `plugins/Foliate/config.yml`, `lang/`, `inventories/` and `data.db`.
 
@@ -51,7 +51,7 @@ dev.foliate
 │   ├── placeholder/     PlaceholderRegistry
 │   ├── menu/            Menus
 │   └── yaml/            Yaml, the one YAML dialect for the plugin's files
-├── modules/             the features: sidebar, profile, metrics, update
+├── modules/             the features: scoreboard, profile, metrics, update
 ├── hooks/               integrations with other plugins: placeholderapi, zmenu
 ├── commands/            RootCommand and one class per subcommand
 └── selftest/            what the smoke test runs

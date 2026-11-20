@@ -17,7 +17,7 @@ core/                                knows nothing of the plugin
 | Part | What it holds | Can depend on |
 | --- | --- | --- |
 | `core/` | Reusable infrastructure: scheduling, the module lifecycle, configuration loading, messages, the database, YAML | itself |
-| `modules/` | The plugin's features, one package each: `sidebar`, `profile`, `metrics`, `update` | `core` and itself |
+| `modules/` | The plugin's features, one package each: `scoreboard`, `profile`, `metrics`, `update` | `core` and itself |
 | `hooks/` | Integrations with other plugins, one package each: `placeholderapi`, `zmenu` | `core` and itself |
 | `commands/` | `RootCommand` and one class per subcommand | `core` |
 | `selftest/` | What the [smoke test](Testing) runs on a real server | `core` |
@@ -26,7 +26,7 @@ core/                                knows nothing of the plugin
 ## The rules
 
 1. **`core` knows nothing of the plugin's features.** It never imports a module, a hook, a command or `PluginConfig`. A service of `core` that needs a setting, or a list of the plugin's data such as the database migrations, receives it from the caller.
-2. **A feature never depends on another feature.** `modules/sidebar` does not import `modules/profile`; if two features need to share something, it belongs in `core`.
+2. **A feature never depends on another feature.** `modules/scoreboard` does not import `modules/profile`; if two features need to share something, it belongs in `core`.
 3. **A module owns its settings.** Its settings class lives in its package and the module receives a supplier of it, so it never sees the rest of the configuration. See [Configuration](Configuration).
 4. **Only the composition root wires things.** Dependencies are passed through constructors, in `FoliatePlugin#start`, which is the one place that shows what depends on what. There are no static singletons and no injection framework.
 

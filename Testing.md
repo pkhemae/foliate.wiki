@@ -18,8 +18,8 @@ Code that schedules depends on the `Schedulers` interface. In tests, give it `Ma
 
 ```java
 ManualSchedulers schedulers = new ManualSchedulers();
-SidebarModule sidebar = new SidebarModule(plugin, schedulers, config, messages, boards, check);
-sidebar.enable();
+ScoreboardModule scoreboard = new ScoreboardModule(plugin, schedulers, config, messages, boards, check);
+scoreboard.enable();
 
 server.addPlayer("Alex");
 schedulers.tick(1);
@@ -66,13 +66,31 @@ On its own it connects no player. That is the next section.
 
 ## With a connected client
 
-CI also runs `.github/scripts/client-test.sh`. It starts the test server with `-PselfTest=true -PclientTest=true`, which puts the server in offline mode and makes the self-test wait for a player, then joins with the real Minecraft client, run headlessly by [HeadlessMC](https://github.com/headlesshq/headlessmc) with an offline account (HeadlessMC only allows one in CI, and `-PclientTest` refuses to run outside it). The self-test then checks that:
+CI also runs `.github/scripts/client-test.sh`. It starts the test server with `-PselfTest=true -PclientTest=true`, which puts the server in offline mode and makes the self-test wait for a player, then joins with the real Minecraft client, run headlessly by [HeadlessMC](https://github.com/headlesshq/headlessmc) with an offline account (HeadlessMC only allows one in CI, and `-PclientTest` refuses to run outside it). There are two visits, as the same player: a client set to English, then one set to French (`-PclientLanguages`). For each, the self-test checks that:
 
-- every module that implements `PlayerCheck` did its part for the player (the sidebar has a board, the profile is loaded and saved);
-- the example menu opens as the player, when zMenu is installed;
+- the client reports the language it was set to;
+- every module that implements `PlayerCheck` did its part for the player: the scoreboard has a board, the profile is loaded, saved and counted again on the return, the messages are in the player's language (a player must not be served the default language's text when their own has one);
+- the example menu opens, when zMenu is installed;
 - the client is still connected a few seconds later;
 - after the player is kicked, no module kept anything of them.
 
-To check something else for a connected player, implement `PlayerCheck` in the module: `problemWith(player)` after the join, `problemAfterQuit(id, name)` after the quit; each returns a sentence about what is wrong, or `null`. The self-test never has to know the module.
+To check something else for a connected player, implement `PlayerCheck` in the module: `problemWith(player, visit)` after the join, `problemAfterQuit(id, name)` after the quit; each returns a sentence about what is wrong, or `null`. The self-test never has to know the module.
 
-The job downloads the Minecraft client from Mojang and falls under the EULA like the smoke test: remove it from the workflow if you do not agree. A headless client draws nothing, commands are run as the player and not typed by one, and a second join is not exercised ([#56](https://github.com/pkhemae/foliate/issues/56)).
+### The variant that types
+
+One variant (hooks on, `typed` true) runs a **Fabric** client with the mod [hmc-specifics](https://github.com/headlesshq/hmc-specifics), which lets the script write into HeadlessMC's shell through a pipe, and makes the client type `/foliate menu` (`-PclientTyped`). The self-test then waits for that command from the player in each visit and checks the menu is open: hearing a command proves little, since the server hears it before it checks the permission. The script fails if the typed command was not reported once per visit.
+
+### Things to know
+
+- The job downloads the Minecraft client from Mojang, and falls under the EULA like the smoke test: remove it from the workflow if you do not agree.
+- Pinned: the HeadlessMC launcher jar and the hmc-specifics jar, each by version and SHA-256. Not pinned: the Fabric installer and loader that HeadlessMC resolves at run time, and the Minecraft client, so a new Fabric release can change the typed variant without a change of ours.
+- When you change the Minecraft version in `gradle/libs.versions.toml`, the script follows it, but `SPECIFICS_VERSION` and `SPECIFICS_SHA256` in `.github/scripts/client-test.sh` must be changed with it (the jar is named after the Minecraft version), and the cache key changes by itself.
+- A headless client draws nothing, so what the screen shows is not checked. Clicking in a menu is not covered: the client's `click` command logs the coordinates it was given but the server saw no inventory click ([#56](https://github.com/pkhemae/foliate/issues/56)).
+
+## On MySQL and MariaDB
+
+`ProfileStorageOnMysqlTest` runs the profile storage through the plugin's own `Database` and migrations against a real server. It runs only when `FOLIATE_TEST_MYSQL_PORT` is set (so `./gradlew build` skips it), against the database `foliate_test` whose plugin tables it drops: point it at a throwaway one. CI starts MySQL 8.4 and MariaDB 11.4 and fails if a test was skipped.
+
+## The renamed template
+
+CI renames the template (`renameTemplate`), checks that nothing of its name is left in the files or their names, and builds and tests the result. In a plugin made from the template that job has nothing to do and skips itself; you can delete it.

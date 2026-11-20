@@ -66,4 +66,4 @@ A profile is immutable: to change it, make a new one and save it, as `PlayerProf
 
 ## Not verified
 
-Only SQLite has been exercised, not MySQL or MariaDB. The login, join and quit flow runs once with a connected client in CI; a second join of the same player does not ([#56](https://github.com/pkhemae/foliate/issues/56)).
+The login, join and quit flow runs with a connected client in CI, twice as the same player. Profile storage runs in CI on MySQL 8.4 and MariaDB 11.4 through the same `Database` and migrations as the plugin (`ProfileStorageOnMysqlTest`, which runs only when `FOLIATE_TEST_MYSQL_PORT` points at a server, so a plain `./gradlew build` skips it). The full plugin on a MySQL or MariaDB server has not been run.
