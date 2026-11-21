@@ -17,7 +17,7 @@ Menus are rendered by [zMenu](https://github.com/Maxlego08/zMenu), an optional d
    menus.open(player, "shop");
    ```
 
-`open` is safe from any thread: the menu is opened from the player's own region. The player is told when the menu does not exist or menus are unavailable.
+`open` is safe from any thread: the menu is opened from the player's own region. It looks the menu up in zMenu each time, by the plugin and the file name, and only for a name in `MENUS`. The player is told when the menu does not exist (`menu.unknown`), or when menus are unavailable (`menu.unavailable`): the hook is not running, or the lookup failed. zMenu keeps a plugin's menus in a plain list, which a reload on the global region can be changing while a player's region reads it; such a failure is logged at debug level only, and trying again works.
 
 ## Without zMenu
 
@@ -28,6 +28,8 @@ A module that needs to open menus must not import the hook (a feature never depe
 ## For administrators
 
 The default files are copied to `plugins/Foliate/inventories/` on first start. `/foliate reload` reloads them; when a file is invalid the reload is refused with zMenu's explanation and the previous menus stay in place.
+
+zMenu's own `/zm reload inventory <name>` is safe too. It replaces the menu with a new object, and since the plugin keeps no menu object, the next `/foliate menu` opens the new one. A later `/foliate reload` replaces the menus zMenu holds for the plugin at that moment, so it leaves no duplicate behind.
 
 ## Forms and confirmations
 
