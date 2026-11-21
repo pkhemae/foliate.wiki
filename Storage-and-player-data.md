@@ -31,7 +31,11 @@ SQLite runs with foreign keys on, as MySQL always does, so that the same scripts
       connectTimeout: 5000
 ```
 
-Values are read as text, so `true` and `5000` need no quotes; a list or a section is refused, naming the option. One option is not yours to change: the plugin sets `useAffectedRows` to `false` after yours, because a save tells "no row to update" from the number of rows its update found. At debug level, HikariCP logs these options and hides only one named `password`: a secret passed here, such as `trustCertificateKeyStorePassword`, would be printed.
+Values are read as text, so `true` and `5000` need no quotes; a list or a section is refused, naming the option.
+
+Two options have a default of the plugin's: `connectTimeout` is `10000` and `socketTimeout` is `30000`, in milliseconds. Without them the driver waits forever for a server that stopped answering, and a query in flight would hold its storage thread, and the shutdown, for good. A value set in `properties` replaces the default, as `connectTimeout: 5000` does above.
+
+One option is not yours to change: the plugin sets `useAffectedRows` to `false` after yours, because a save tells "no row to update" from the number of rows its update found. At debug level, HikariCP logs these options and hides only one named `password`: a secret passed here, such as `trustCertificateKeyStorePassword`, would be printed.
 
 ## Run a query
 
@@ -47,7 +51,9 @@ database.submit(connection -> {
 }).thenAccept(total -> /* ... */);
 ```
 
-These are the plugin's own threads rather than the server's async scheduler for one reason: the scheduler is unavailable while the plugin shuts down, and these threads let `disable()` wait for the writes still in flight.
+Work runs in the order it was queued, with one exception: `submitFirst` goes ahead of everything queued with `submit`. It is for a read that someone is waiting for, such as a player's data at login, which must not wait behind the saves of every other player. It still waits for a free thread, but not for the writes queued before it: to read a value that a queued write is about to change, chain the read after that write.
+
+These are the plugin's own threads rather than the server's async scheduler for one reason: the scheduler is unavailable while the plugin shuts down, and these threads let `disable()` wait for the writes still in flight. `disable()` keeps accepting work while it waits, so that what the last jobs chain after them (a player's save behind their previous one) runs too. Once nothing is left, or after 15 seconds, it accepts nothing more and closes the pool: what had not run by then fails through its future, and the console says how many operations were stopped.
 
 ## Change the schema
 
@@ -79,7 +85,7 @@ Scripts run once and are recorded **by name** in a history table (`foliate_migra
 How a script is read:
 
 - Statements end with `;`. A `;` inside a quoted value, `'...'`, `"..."` or `` `...` ``, is part of the value.
-- `--` starts a comment to the end of the line, and `/* ... */` is a comment, both outside quotes.
+- `--` starts a comment to the end of the line, and `/* ... */` is a comment, both outside quotes. A `/*` that is never closed fails the migration, and the start with it, rather than skip the rest of the script.
 - A quote inside a value is escaped by doubling it (`'it''s'`), the one way SQLite and MySQL both understand. A backslash is not an escape on SQLite.
 - Triggers and stored procedures are not supported: their bodies hold semicolons of their own.
 
@@ -89,7 +95,7 @@ How a script is read:
 
 The servers of a network can share one MySQL or MariaDB database. Two things would go wrong if nothing took care of them, and the template does:
 
-- **Servers that start together.** Each would find the migrations missing and apply them at the same time as the others. On MySQL and MariaDB the migrations run under a named lock of the database server (`GET_LOCK`, named after a hash of the database's name): one server applies them, the others wait, then find them applied. A server that waits more than 60 seconds gives up, and its database does not start. SQLite is a file of one server and takes no lock. The lock is one MySQL server's: on a multi-primary cluster (Galera, Group Replication) each node has its own, and some Galera versions refuse `GET_LOCK`; start the servers one after the other there. Behind ProxySQL or MaxScale the lock pins the backend connection, which is what it needs. Do not set `autoReconnect`: a reconnection in the middle of the migrations drops the lock silently.
+- **Servers that start together.** Each would find the migrations missing and apply them at the same time as the others. On MySQL and MariaDB the migrations run under a named lock of the database server (`GET_LOCK`, named after a hash of the database's name): one server applies them, the others wait, then find them applied. A server that waits more than 60 seconds gives up, and its database does not start. The connection that waits for the lock is allowed 90 seconds, longer than the `socketTimeout`; the scripts themselves run without a time limit, since a long `ALTER TABLE` cut off by the client would still finish on the server without being recorded. SQLite is a file of one server and takes no lock. The lock is one MySQL server's: on a multi-primary cluster (Galera, Group Replication) each node has its own, and some Galera versions refuse `GET_LOCK`; start the servers one after the other there. Behind ProxySQL or MaxScale the lock pins the backend connection, which is what it needs. Do not set `autoReconnect`: a reconnection in the middle of the migrations drops the lock silently.
 - **A new player saved by two servers at once.** A save updates the row, and inserts it when there was none; "upsert" syntax differs between SQLite and MySQL, so it is done in two statements. Between the two, another server can insert the same player, and the insert then fails on the key. `ProfileRepository#save` recognises that error with `SqlErrors.isDuplicateKey` and updates again, instead of losing the save. **Copy this pattern in a repository of your own**: `HomeRepository` below does.
 
 ### A player who switches server
@@ -108,12 +114,17 @@ A value that must never be wrong, such as money, is better kept out of the cache
 
 Any data attached to a player needs the same machinery on Folia, and `core.player.PlayerStore<T>` is that machinery, written once. `ProfileModule` is its first user. The rules it follows:
 
-1. **Load before the player exists.** The pre-login event runs off the tick threads, so it can wait for the database. The value waits for the join; a login that never joins (banned, dropped) is forgotten after five minutes, and a join that finds nothing fresh loads the value again in the background.
+1. **Load before the player exists.** The pre-login event runs off the tick threads, so it can wait for the database. The read goes ahead of the other players' saves (`submitFirst`): someone is waiting for it. The value waits for the join; a login that never joins (banned, dropped) is forgotten after five minutes, and a join that finds nothing fresh loads the value again in the background, and tries again while the player is online if that load fails.
 2. **Read from the cache only.** Events, commands and placeholders read an immutable value from a concurrent map, and never block.
 3. **Write behind, in order.** A change replaces the cached value at once and is saved on a storage thread. Every read and write for one player is queued behind the previous one, so a late save can never overwrite a newer one.
-4. **Write the latest value only.** A save still waiting in the player's queue takes the value as it is when it leaves the queue: changes made meanwhile join it. A thousand changes in a row are a couple of writes, and a login waits behind those only. A save that has left the queue (to wait for a storage thread or a connection) takes no more changes: if it fails, the next change has a save of its own.
-5. **Never invent data.** When the stored value is not known yet, wait for it: saving a fresh one would erase the real one.
-6. **Flush on shutdown.** The last saves are queued like the others, then waited for, before the database closes.
+4. **Write the latest value only.** A save takes the value as it is when it starts on a storage thread: changes made while it waits join it instead of queuing saves of their own. A thousand changes in a row are one write, and a login waits for that one at most. A read queued behind a waiting save may therefore see a change made after the read was queued, never an older one.
+5. **Retry what failed.** A save that fails for a reason known to pass (the database is unreachable, busy, locked, out of space or too slow; `SqlErrors.mayPass` decides) keeps the player's latest value and is tried again: after 250 ms, then twice as long each time, at most 10 seconds apart, until it succeeds. It takes the changes made until the retry starts, and the player's later reads and saves wait behind it, so nothing overtakes it. Any other error is tried 3 more times, then logged with its stack trace and given up: a save that can never succeed (a broken constraint) must not hold the player's queue, and their logins, forever.
+6. **Never invent data.** When the stored value is not known yet, wait for it: saving a fresh one would erase the real one.
+7. **Flush on shutdown.** The last saves are queued like the others, then waited for, before the database closes. The players whose value could not be saved in time are reported in one warning: how many, and the first ten ids.
+
+An outage does not flood the console: one line when the first player's saves start failing, one when the last one's succeed again. A login refused because the database did not answer is a one-line warning, without a stack trace.
+
+A player who reconnects at once can log in again before the quit of their previous session is saved, so that the new login reads the older value. The store keeps each player's last quit for five minutes, and such a login starts from what that quit saved instead.
 
 Players already online when a store starts (the plugin enabled by Paper's `/reload` or a plugin manager) are loaded at once, as for a join: their session counts from then.
 
@@ -130,7 +141,7 @@ Three small things, none of them about threads:
 | You write | It is | What it says |
 | --- | --- | --- |
 | a **record** implementing `PlayerData` | immutable, with the player's `id()` | what is kept |
-| a **`PlayerRepository<T>`** | plain JDBC | `find` and `save` (insert or update) of one player's row |
+| a **`PlayerRepository<T>`** | plain JDBC | `find` and `save` (insert or update) of one player's row. Let the `SQLException` out: the store decides whether to retry it |
 | a **`PlayerLifecycle<T>`** | three methods | `create` (a player never seen), `joined` (the value for this session), `left` (the value to save when they quit) |
 
 The profile's lifecycle counts a join and updates the name at `joined`, and records when the player was last seen at `left`. A dataset with nothing to do at those moments returns the value unchanged.
@@ -360,7 +371,8 @@ Then `FoliatePlugin` hands the module to the command through that interface. Do 
 
 ### Limits to know
 
-- **A crash loses what was not saved yet.** Saves are written behind: a change is in the cache at once and in the database a moment later. `disable()` flushes them, so a normal stop loses nothing; a killed process loses the last few moments.
+- **A crash loses what was not saved yet.** Saves are written behind: a change is in the cache at once and in the database a moment later. `disable()` flushes them, so a normal stop loses nothing while the database answers; a killed process loses the last few moments.
+- **An outage keeps the values in memory only.** While the database is unreachable, the latest value of each player whose save failed waits in the server's memory and is written once the database is back. A stop during the outage loses it, and the warning at shutdown names those players.
 - **A change that touches two players is two saves.** Paying someone is a debit and a credit, each saved on its own: a crash between them keeps one and not the other. If that matters (money), do it in one transaction with `Database#submit`, on both rows at once, and do not use the cache for those values.
 - **The cache holds online players only.** `find` and `update` of an offline player are empty.
 - **Servers of a network do not hand a player over.** A player who switches server can start there with a value one session old: see [A player who switches server](#a-player-who-switches-server).
