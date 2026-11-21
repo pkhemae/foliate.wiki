@@ -52,15 +52,15 @@ dev.foliate
 │   ├── config/          ConfigService, which loads any settings class
 │   ├── message/         MessageService
 │   ├── storage/         Database, Migrations, StorageSettings, SqlErrors
+│   ├── command/         RootCommand, Subcommand, SubcommandProvider
 │   ├── placeholder/     PlaceholderRegistry
 │   ├── player/          PlayerStore: data kept per player, loaded before they exist and saved in order
 │   └── yaml/            Yaml, the one YAML dialect for the plugin's files
 ├── contracts/           what features offer each other: interfaces and value types
-│   ├── profile/         ProfileLookup: what other parts may read of a player's profile
 │   └── menu/            Menus
-├── modules/             the features: scoreboard, profile
-├── hooks/               integrations with other plugins: placeholderapi, zmenu
-└── commands/            RootCommand and one class per subcommand
+├── modules/             the features: scoreboard, profile (with its subcommand)
+├── hooks/               integrations with other plugins: placeholderapi, zmenu (with its subcommand)
+└── commands/            the subcommands about the whole plugin: info, reload
 ```
 
 That is `src/main/java`, the plugin. The server test the smoke test runs is in `src/serverTest/java`, out of the plugin jar: `ServerTest` and `ServerTestPlugin` in `dev.foliate.servertest`, and one check per module in that module's package (see [Testing](Testing)).

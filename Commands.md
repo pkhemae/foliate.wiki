@@ -2,16 +2,28 @@
 
 The plugin has one command, `/foliate`, made of subcommands. Each subcommand is its own class; `RootCommand` assembles them. It is built on Paper's native [Brigadier command API](https://docs.papermc.io/paper/dev/command-api/basics/introduction/), without a command framework.
 
+## Where a subcommand lives
+
+| It is about | It lives in | It is added by |
+| --- | --- | --- |
+| the plugin as a whole (`info`, `reload`) | `commands/` | the list in `FoliatePlugin#start` |
+| one feature (`profile`, `menu`) | that feature's package (`modules/profile/`, `hooks/zmenu/`) | the feature's module, which implements `SubcommandProvider` |
+
+The infrastructure, `RootCommand`, `Subcommand` and `SubcommandProvider`, is in `core/command/` and knows no feature. A feature's subcommand lives with what it acts on: it can use the module's package-private methods instead of an interface made for it, it exists exactly when its module is enabled, and deleting the feature deletes it.
+
 ## Add a subcommand
 
-**1. Write its class.**
+**1. Write its class**, in the package it belongs to. Its permission node is a `PERMISSION` constant next to it:
 
 ```java
-public final class PingCommand implements Subcommand {
+final class PingCommand implements Subcommand {
+
+    /** Declared in the plugin.yml with the other nodes. */
+    static final String PERMISSION = "foliate.command.ping";
 
     private final MessageService messages;
 
-    public PingCommand(MessageService messages) {
+    PingCommand(MessageService messages) {
         this.messages = messages;
     }
 
@@ -22,7 +34,7 @@ public final class PingCommand implements Subcommand {
 
     @Override
     public String permission() {
-        return Permissions.COMMAND_PING;
+        return PERMISSION;
     }
 
     @Override
@@ -35,17 +47,25 @@ public final class PingCommand implements Subcommand {
 }
 ```
 
-**2. Add it to the list** in `FoliatePlugin#start`:
+**2. Hand it over.** A subcommand of the plugin as a whole is public, in `commands/`, and goes in the list of `FoliatePlugin#start`:
 
 ```java
 subcommands.add(new PingCommand(messages));
 ```
 
-**3. Declare its permission**, in `Permissions` and in the `permissions` block of `build.gradle.kts`, which gives it a description and a default. A test fails when the two lists differ.
+A subcommand of a feature is offered by the feature's module, which implements `SubcommandProvider`. `FoliatePlugin` asks every enabled module for its subcommands once they are all enabled:
 
 ```java
-public static final String COMMAND_PING = "foliate.command.ping";
+public final class HomesModule implements Module, SubcommandProvider {
+
+    @Override
+    public List<Subcommand> subcommands() {
+        return List.of(new HomeCommand(this, messages));
+    }
+}
 ```
+
+**3. Declare its permission** in the `permissions` block of `build.gradle.kts`, which gives it a description and a default. `PluginYmlTest` reads every `PERMISSION` constant (`PERMISSION_OTHERS` and the like included) in `src/main/java` and fails when they and the plugin.yml do not name the same nodes, both ways.
 
 ```kotlin
 register("foliate.command.ping") {
@@ -79,7 +99,7 @@ The `default` of a node in `build.gradle.kts` decides who has it when nobody gra
 node.executes(context -> { /* ... */ });
 // /foliate profile <player>: another player, with a permission of its own
 node.then(Commands.argument("player", StringArgumentType.word())
-        .requires(source -> source.getSender().hasPermission(Permissions.COMMAND_PROFILE_OTHERS))
+        .requires(source -> source.getSender().hasPermission(PERMISSION_OTHERS))
         .suggests((context, suggestions) -> { /* the online players */ })
         .executes(context -> { /* ... */ }));
 ```
@@ -89,8 +109,8 @@ What it shows:
 - **An optional argument**: the node itself runs without it, and the argument is a child node.
 - **A permission on the argument only**: anyone may see their own profile (`foliate.command.profile`, everyone), and `foliate.command.profile.others` (operators) is needed to name a player. The same permission is needed to run the no-argument form as someone else (`/execute as`), otherwise it would be a way around it. Without an executor (the console, a command block), there is nobody to show: the command asks for a name. A player the sender cannot see, such as one who vanished, is neither suggested nor found. `requires` on the child hides it from those who may not, but Brigadier asks for the suggestions without applying that requirement: the suggestion provider checks the permission itself.
 - **Suggestions**: here the names of the online players that start with what was typed.
-- **A read that cannot block**: the handler runs on the region of whoever typed it, so it reads the profile from the cache through `ProfileLookup` and never from the database. It reads another player's name and unique id, which is safe from any thread, and nothing of their body or location; anything more goes through the [schedulers](Scheduling).
-- **A feature reached through a contract**: commands depend on `core` and `contracts` only, never on a module, so `ProfileLookup` and `ProfileSummary` live in `contracts.profile` and `ProfileModule` implements them, the same way `Menus` (in `contracts.menu`) is implemented by the zMenu hook. See [Architecture](Architecture).
+- **A read that cannot block**: the handler runs on the region of whoever typed it, so it reads the profile from the module's cache (`ProfileModule#find`, given to the command) and never from the database. It reads another player's name and unique id, which is safe from any thread, and nothing of their body or location; anything more goes through the [schedulers](Scheduling).
+- **A subcommand of a feature**: it lives in `modules/profile/`, package-private, and `ProfileModule` offers it from `subcommands()`. It reads the module directly, with no interface made for it, and exists only when the profiles are loaded. See [Architecture](Architecture).
 - **Console and `/execute as`**: the executor is the player the command runs as; without one (the console) it asks for a name.
 
 The argument is a plain word matched with `getPlayerExact`. Paper also offers native argument types such as `ArgumentTypes.player()`, which accept selectors like `@p` and complete names by themselves:
@@ -109,7 +129,7 @@ A selector is resolved against the world, and on Folia the entities it finds can
 
 ## Subcommands for some senders only
 
-Override `isAvailableTo` to hide a subcommand from senders it makes no sense for. `MenuCommand` is only available when the command runs as a player:
+Override `isAvailableTo` to hide a subcommand from senders it makes no sense for. `MenuCommand`, offered by the zMenu hook, is only available when the command runs as a player:
 
 ```java
 @Override
@@ -132,5 +152,5 @@ A handler runs on the region of whoever typed the command, or on the global regi
 | --- | --- | --- |
 | `info` | `foliate.command.info` | operators |
 | `reload` | `foliate.command.reload` | operators |
-| `profile` | `foliate.command.profile`, and `foliate.command.profile.others` to name a player | everyone, and operators; only exists when the database is running |
-| `menu` | `foliate.command.menu` | everyone; only exists when zMenu is installed |
+| `profile` | `foliate.command.profile`, and `foliate.command.profile.others` to name a player | everyone, and operators; offered by `ProfileModule`, so it only exists when the database is running |
+| `menu` | `foliate.command.menu` | everyone; offered by the zMenu hook, so it only exists when zMenu is installed and the hook started |

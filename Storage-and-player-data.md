@@ -307,7 +307,7 @@ modules.register(new HomesModule(this, database, messages, getSLF4JLogger(), Clo
 
 and the message in `lang/en.yml` and `lang/fr.yml`: `homes: load-failed: "<red>Your data could not be loaded. Please try again in a moment."`.
 
-A command or a listener reads and changes homes through a narrow interface in `contracts` that `HomesModule` implements, like `ProfileLookup` (see [Architecture](Architecture)); and the tests of the machinery are already written: `PlayerStoreTest` covers what the store guarantees, so yours only test what is yours: here, that a home that was set is kept and survives a return (set it, disconnect the player, add them again, read it back).
+The home commands live in `modules/homes/` and `HomesModule` offers them (`SubcommandProvider`, see [Commands](Commands)), so they read and change homes directly. Another feature that needs them goes through a narrow interface in `contracts` that `HomesModule` implements (see [Architecture](Architecture)). The tests of the machinery are already written: `PlayerStoreTest` covers what the store guarantees, so yours only test what is yours: here, that a home that was set is kept and survives a return (set it, disconnect the player, add them again, read it back).
 
 ### Add a value to the profile
 
@@ -316,8 +316,8 @@ Here a balance. Six small changes, none of them in the machinery:
 1. **A script**, `migrations/002_add_balance.sql`: `ALTER TABLE foliate_profiles ADD COLUMN balance BIGINT NOT NULL DEFAULT 0;`, appended to `ProfileModule.MIGRATIONS`.
 2. **The record**: add `long balance` to `PlayerProfile`, give it a value in `create` (`0`) and keep it in `joined` and `seen` (they copy the other fields), and add a method that makes the changed copy: `public PlayerProfile withBalance(long balance)`.
 3. **The SQL**, in `ProfileRepository`: the column in the `SELECT`, the `UPDATE` and the `INSERT`.
-4. **What commands may show**, if they do: add it to `ProfileSummary` in `contracts/profile` and to `ProfileModule#lookup`.
-5. **The tests**, which build profiles with the constructor and with `new ProfileSummary(...)`, so each call site needs the new argument: `ProfileModuleTest` (about ten calls, a `withJoins` helper and an `update` lambda), `ProfileStorageOnMysqlTest`, and `RootCommandTest` (`ProfileSummary`). Let the compiler list them. **`ProfileRepositoryTest` is the one to extend**: give the new field a different value in each profile it saves and reads back. Adding a column shifts the parameter numbers of the `UPDATE` (`update.setLong(2, ...)`), and a column forgotten in the `INSERT`, the `UPDATE` or the `SELECT` fails that test and no other.
+4. **What `/foliate profile` shows**, if it should: a line in `ProfileCommand#show` and in the `command.profile.show` message of each language.
+5. **The tests**, which build profiles with the constructor, so each call site needs the new argument: `ProfileModuleTest` (about ten calls, a `withJoins` helper and an `update` lambda), `ProfileStorageOnMysqlTest`, and `ProfileCommandTest` (its `profile(...)` helper). Let the compiler list them. **`ProfileRepositoryTest` is the one to extend**: give the new field a different value in each profile it saves and reads back. Adding a column shifts the parameter numbers of the `UPDATE` (`update.setLong(2, ...)`), and a column forgotten in the `INSERT`, the `UPDATE` or the `SELECT` fails that test and no other.
 6. **Use it**, as below.
 
 ### Change a value
@@ -328,7 +328,7 @@ Changing a profile is a read, a computation and a write. Two threads doing it at
 profiles.update(player.getUniqueId(), profile -> profile.withBalance(profile.balance() + 10));
 ```
 
-It is `PlayerStore#update`, which `ProfileModule` and any other store offer. It returns the new profile, or empty when the player is not online, and can be called from any thread. A command or a listener does not import `ProfileModule` (a feature never depends on another, see [Architecture](Architecture)): give them a narrow interface in `contracts/profile` that `ProfileModule` implements, as `ProfileLookup` does for reading:
+It is `PlayerStore#update`, which `ProfileModule` and any other store offer. It returns the new profile, or empty when the player is not online, and can be called from any thread. A command or a listener of the profile lives in `modules/profile/` and calls it directly. Another feature does not import `ProfileModule` (a feature never depends on another, see [Architecture](Architecture)): give it a narrow interface in `contracts/profile` that `ProfileModule` implements:
 
 ```java
 // contracts/profile/Progress.java

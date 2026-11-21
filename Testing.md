@@ -45,7 +45,7 @@ assertEquals("Blocks broken: 1", plain(player.nextComponentMessage()));
 
 MockBukkit's own schedulers cannot cancel a task, which is why timers need this fake. **A timer started by something that MockBukkit runs for real makes unrelated tests fail** with "Already mocking": it cannot cancel it when the test ends. So test a module's timers in its own test with `ManualSchedulers`, and never start the real plugin in a test of something else.
 
-`ManualSchedulers` also records which context each piece of work was given to, in order: `contextsUsed()` returns `async`, `global`, `region` or `entity`. It is how a test checks that work went to the right thread, as `RootCommandTest` does for the reload: run off the tick threads, then answered from the player's region, or the global one for the console.
+`ManualSchedulers` also records which context each piece of work was given to, in order: `contextsUsed()` returns `async`, `global`, `region` or `entity`. It is how a test checks that work went to the right thread, as `AdministrationCommandsTest` does for the reload: run off the tick threads, then answered from the player's region, or the global one for the console.
 
 To check what an administrator reads in the console, give the class under test a `RecordingLogger` (`dev.foliate.testing`) instead of `NOPLogger`: `lines()` returns each message, formatted, after its level (`WARN config.yml: 'leftover' is not a setting of this plugin...`).
 
@@ -64,8 +64,7 @@ void setUp() throws Exception {
     MessageService messages = new MessageService(
             directory, getClass().getClassLoader()::getResourceAsStream, () -> config.get().defaultLocale(), NOPLogger.NOP_LOGGER);
     messages.enable(); // without it a message is shown as its key
-    dispatcher = new CommandDispatcher<>();
-    dispatcher.getRoot().addChild(new RootCommand("foliate", List.of(new PingCommand(messages))).build());
+    dispatcher = TestCommands.foliate(new PingCommand(messages)); // /foliate, with this subcommand only
 }
 
 @Test
@@ -74,18 +73,18 @@ void pingAnswersToWhoMayUseIt() throws Exception {
 
     dispatcher.execute("foliate ping", new CommandSource(player));
 
-    assertEquals("[Foliate] Pong", plain(player.nextComponentMessage()));
+    assertEquals("[Foliate] Pong", TestCommands.plain(player.nextComponentMessage()));
 }
 ```
 
 - **`CommandSource`** (in `dev.foliate.testing`) is the `CommandSourceStack` MockBukkit does not give you. `new CommandSource(player)` is a player typing the command; `new CommandSource(sender, executor)` is `/execute as`.
 - **`PluginYml.registerPermissions(server)`** reads the permissions of the generated `plugin.yml`, defaults included, without starting your plugin. Without it every `execute` throws a `CommandSyntaxException` for lack of permission, with no hint why. **Do not use `MockBukkit.load(YourPlugin.class)` for this**: it starts the plugin's modules, and their listeners and timers then react to every player the test adds.
 - **A command the sender may not use** throws `CommandSyntaxException` (the same "unknown command" a player gets): `assertThrows`.
-- **Grant a permission** with `player.addAttachment(plugin, Permissions.COMMAND_X, true)`; make an operator with `player.setOp(true)`.
+- **Grant a permission** with `player.addAttachment(plugin, PingCommand.PERMISSION, true)`; make an operator with `player.setOp(true)`.
 - **A command with an argument** is `dispatcher.execute("foliate pay Sam 4", source)`; suggestions are `dispatcher.getCompletionSuggestions(dispatcher.parse("foliate pay S", source)).get()`.
 - Messages come out as raw keys when `messages.enable()` was not called. `directory` is a `@TempDir Path` of the test class.
 
-`RootCommandTest` has more than a dozen of these.
+The test sits next to its subcommand, in the same package: `ProfileCommandTest` (in `modules/profile`) has more than a dozen of these, `AdministrationCommandsTest` covers `info` and `reload`, and `core.command.RootCommandTest` covers how the command is assembled.
 
 ### Testing a message in another language
 
@@ -103,7 +102,7 @@ assertEquals("Bonjour Alex", plain(messages.render(Locale.FRENCH, "greeting", Pl
 | --- | --- | --- |
 | a setting, or changed a default | `PluginConfigTest#freshInstallWritesTheReferenceFile` | update `src/test/resources/config-reference.yml` ([Configuration](Configuration)) |
 | a migration | tests that build the database | append the script to `ProfileModule.MIGRATIONS` (or your module's list): the tests read it |
-| a permission | `permissionConstantsAndPluginYmlDeclareTheSameNodes` | declare it in `Permissions` **and** in `build.gradle.kts` |
+| a permission | `PluginYmlTest#theCodeAndThePluginYmlNameTheSamePermissions` | a `PERMISSION` constant next to the subcommand **and** the node in `build.gradle.kts` |
 | a message | `BundledLanguagesTest` | add it to every language |
 | a class in a new package | `ArchitectureTest` | add `package-info.java` with `@NullMarked` (it checks that too); keep to the layering ([Architecture](Architecture)) |
 | a listener or a timer in the plugin | other tests, "Already mocking" | do not start the real plugin in tests ([above](#testing-a-command)) |

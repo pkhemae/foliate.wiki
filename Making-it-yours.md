@@ -42,7 +42,7 @@ After the rename, in your repository:
 
 | File or folder | What it is |
 | --- | --- |
-| `src/main/java/…` | the plugin: `core/` (infrastructure), `contracts/` (what features offer each other), `modules/` and `hooks/` (features), `commands/`; see [Architecture](Architecture) |
+| `src/main/java/…` | the plugin: `core/` (infrastructure), `contracts/` (what features offer each other), `modules/` and `hooks/` (features, with their subcommands), `commands/` (the subcommands about the whole plugin); see [Architecture](Architecture) |
 | `src/serverTest/java/…` | the server test the smoke test runs, and one check per module in that module's package; never in the plugin jar, see [Testing](Testing) |
 | `src/main/resources/` | `lang/` (the messages), `inventories/` (the example menu), `migrations/` (SQL scripts) |
 | `src/test/` | unit tests, the reference `config.yml`, and `dev.foliate.testing`, the test helpers |
@@ -57,7 +57,7 @@ After the rename, in your repository:
 
 ## Remove a feature
 
-A feature is its package, the tests of that package, its line in `FoliatePlugin`, its check in `src/serverTest` with its line in `ServerTestPlugin`, and what refers to it. The layering makes the first three easy (`ArchitectureTest` checks nothing in `src/main` depends on a feature but the plugin class). The server test is outside that rule and does depend on features, but a check left behind does not compile, so `./gradlew build` fails in `compileServerTestJava` and names it. **What refers to it is spread over many files**, and nothing tells you when one is left: `-Werror` catches dead code that does not compile, not a stale line in `config-reference.yml` or a CI job for a class that is gone.
+A feature is its package (its subcommands included), the tests of that package, its line in `FoliatePlugin`, its check in `src/serverTest` with its line in `ServerTestPlugin`, and what refers to it. The layering makes the first three easy (`ArchitectureTest` checks nothing in `src/main` depends on a feature but the plugin class). The server test is outside that rule and does depend on features, but a check left behind does not compile, so `./gradlew build` fails in `compileServerTestJava` and names it. **What refers to it is spread over many files**, and nothing tells you when one is left: `-Werror` catches dead code that does not compile, not a stale line in `config-reference.yml` or a CI job for a class that is gone.
 
 So each feature below is a checklist, in four parts, followed by the same last step for all: **build, smoke-test, and grep**. `expectedModules` in `build.gradle.kts` is the list of modules the smoke test insists on finding enabled: a removed module left in it makes the smoke test fail, which is the reminder.
 
@@ -96,21 +96,19 @@ Remove them one at a time, and run `./gradlew build` after each. The quickest ch
 
 ### zMenu and the example menu
 
-**Delete**: `hooks/zmenu/`, `contracts/menu/`, `commands/MenuCommand.java`, `src/main/resources/inventories/`, and the tests of the hook.
+**Delete**: `hooks/zmenu/` (its `MenuCommand` with it), `contracts/menu/`, `src/main/resources/inventories/`, and the tests of the hook (`ZMenuHookTest`, `MenuCommandTest`).
 
 **Edit**
-- `FoliatePlugin`: the imports, the `Menus menus = hook(...)` line and the `if (menus != null) { subcommands.add(new MenuCommand(menus)); }` block.
-- `commands/Permissions`: `COMMAND_MENU`; `build.gradle.kts`: the `foliate.command.menu` permission. `lang/en.yml` and `lang/fr.yml`: the `menu:` messages.
-- `RootCommandTest`: the `opened` list, the `MenuCommand` line, the `menu…` tests including `menuSubcommandDoesNotExistWithoutAMenuPlugin` (it passes without a menu command, for no reason), and the `withoutMenus` dispatcher with the tests that use it (`playerWithoutAnyPermissionCannotSeeTheCommand`; `playerWithOnlyTheMenuPermissionCannotUseAdministrationSubcommands` relied on the menu permission being the only one everyone has). `commandIsHiddenWhenItsOnlySubcommandIsUnavailable` uses `MenuCommand` to test `isAvailableTo`: rewrite it with an anonymous `Subcommand` that overrides `isAvailableTo` (the `stub(...)` helper cannot). `PluginYmlTest`: the line about `COMMAND_MENU`.
+- `FoliatePlugin`: the `ZMenuHook` import and the `hook(modules, ZMenuHook.PLUGIN_NAME, ...)` line. The subcommand went with the hook, which offered it.
+- `build.gradle.kts`: the `foliate.command.menu` permission (`PluginYmlTest` fails until it is gone). `lang/en.yml` and `lang/fr.yml`: the `menu:` messages.
 - `build.gradle.kts`: `compileOnly(libs.zmenu.api)`, `testImplementation(libs.zmenu.api)`, its repository (`repo.groupez.dev`), `"zMenu"` in `softDepend`, the `modrinth("zmenu", ...)` line of `testServerPlugins`, `"zmenu"` in `expectedModules`. `gradle/libs.versions.toml`: the version and the library. `renovate.json`: `fr.maxlego08.menu:zmenu-api`.
 - `ServerTest` (in `src/serverTest`): `menuOpens` and its call, the `Menus` import, and **everything about the typed command**, which exists to type the menu command: `commandIsTyped`, `typedCommand`, `typedByPlayers`, the `Typed` record, the command listener, `TYPED_PROPERTY`, the `typedBefore` variable in `visit`, the imports that become unused (`CopyOnWriteArrayList`, `InventoryType`, `PlayerCommandPreprocessEvent`: the compiler does not flag unused imports) and the sentence about the menu in the class Javadoc. In `build.gradle.kts`, `clientTyped` and its `jvmArgs`.
-- `contracts/profile/ProfileLookup`: its Javadoc mentions `Menus`.
 
 **CI**: the **typed variant of the connected-client job**, which can only fail without a menu command. The other variants stay, and **this is the part nothing local can check**, so read it once when you are done:
 - `build.yml`: delete the `typed` axis and its `exclude`, then every use of `matrix.typed`: the job `name`, the cache `key`, the artifact `name`, the `TYPED` entry of `env:` (and the `env:` itself if it is left empty, which is invalid).
 - `.github/scripts/client-test.sh`: delete everything that mentions `TYPED`, `TYPED_COMMAND`, `SPECIFICS_*` (the mod and its checksum), `LOADER` (used twice, once in the `launch` command), `typer_pid`, `type_when_joined`, `-PclientTyped`, the final check that the command was typed once per visit, and the `Typed by` pattern in `show_logs`. Keep the `exec 7<>client-in.fifo` pipe: the launcher quits without an open input. An unset variable fails only in CI, with `unbound variable`.
 
-**Docs**: `.github/ISSUE_TEMPLATE/bug_report.md`, the comment of the connected-client job that mentions "an open menu", and the Javadoc of `ProfileLookup` (it mentions `Menus`). The template's README, changelog and wiki ([Menus](Menus), [Optional integrations](Optional-integrations)) need nothing from you after a rename.
+**Docs**: `.github/ISSUE_TEMPLATE/bug_report.md`, the comment of the connected-client job that mentions "an open menu", and `contracts/package-info.java`, whose Javadoc takes `Menus` as its example: once `contracts/` holds nothing, delete it, or keep it for contracts of your own. The template's README, changelog and wiki ([Menus](Menus), [Optional integrations](Optional-integrations)) need nothing from you after a rename.
 
 **Words to grep**: `zmenu`, `menu`, `Menus`, `typed`, `inventories`. `typed` also matches comments like "whoever typed it": ignore those.
 
@@ -124,17 +122,15 @@ Remove them one at a time, and run `./gradlew build` after each. The quickest ch
 
 The profile example needs the database; the database alone has no user in the template. Remove them together, or keep both.
 
-**Delete**: `modules/profile/`, `contracts/profile/`, `commands/ProfileCommand.java`, `src/main/resources/migrations/`, the profile's check `src/serverTest/java/…/modules/profile/` (`ProfileCheck`), and the tests of the profile (`ProfileModuleTest`, `ProfileRepositoryTest`, `ProfileStorageOnMysqlTest`, …). `core/player/` (`PlayerStore`) is the machinery the profile uses: keep it, with its test, `src/serverTest/java/…/core/player/PlayerStoreChecks.java` (its test uses it) and `src/test/resources/migrations/001_create_visits.sql`, if you will keep data per player of your own; delete all four with the profile otherwise. For the database: `core/storage/`, its tests and `src/test/resources/migrations/`.
+**Delete**: `modules/profile/` (its `ProfileCommand` with it), `src/main/resources/migrations/`, the profile's check `src/serverTest/java/…/modules/profile/` (`ProfileCheck`), and the tests of the profile (`ProfileModuleTest`, `ProfileCommandTest`, `ProfileRepositoryTest`, `ProfileStorageOnMysqlTest`, …). `core/player/` (`PlayerStore`) is the machinery the profile uses: keep it, with its test, `src/serverTest/java/…/core/player/PlayerStoreChecks.java` (its test uses it) and `src/test/resources/migrations/001_create_visits.sql`, if you will keep data per player of your own; delete all four with the profile otherwise. For the database: `core/storage/`, its tests and `src/test/resources/migrations/`.
 
 **Edit**
-- `FoliatePlugin`: the imports; the `Database` lines and `modules.register(database)`; the `profiles` lines; the `if (modules.enabledNames().contains(profiles.name()))` block that adds `ProfileCommand`; for the database, the `database` component of the `Parts` record and the `database` argument of `new Parts(...)`.
-- `commands/Permissions`: `COMMAND_PROFILE` and `COMMAND_PROFILE_OTHERS`; `build.gradle.kts`: their two permissions. `lang/en.yml` and `lang/fr.yml`: `command.profile` and `profile:`.
+- `FoliatePlugin`: the imports; the `Database` lines and `modules.register(database)`; the `modules.register(new ProfileModule(...))` line (the subcommand went with the module, which offered it); for the database, the `database` component of the `Parts` record and the `database` argument of `new Parts(...)`.
+- `build.gradle.kts`: the `foliate.command.profile` and `foliate.command.profile.others` permissions (`PluginYmlTest` fails until they are gone). `lang/en.yml` and `lang/fr.yml`: `command.profile` and `profile:`.
 - `ServerTestPlugin` (in `src/serverTest`): the `ProfileCheck` and `ProfileModule` imports and the `enabledOf(ProfileModule.class)` line in `checks`; for the database, `parts.database()` in `started`.
 - `ServerTest` (in `src/serverTest`): `profileCommandRuns` and its call, `profilesEnabled`, the `ProfileModule` import, `"foliate profile"` in `commandsAreRegistered`; for the database, the `Database` constructor parameter, field and import, and `databaseAnswers` and its call.
-- `RootCommandTest`: the `ProfileSummary` import, the `profiles` field, the `ProfileCommand` line and the `profile…` tests, and `COMMAND_PROFILE_OTHERS` in `administrationPermissionsAreForOperatorsOnly`.
 - `PluginConfig`: the `storage` field, its comment, getter, import and `validate()` call. `PluginConfigTest`: the `storage:` cases and assertions (`settingsLeftEmptyKeepTheirDefault` loops over the empty settings of all sections: it is left with the ones you kept). `config-reference.yml`: the `storage:` section.
 - `build.gradle.kts`: `"storage"` and `"profiles"` in `expectedModules`; for the database, `implementation(libs.hikaricp)`, `testRuntimeOnly(libs.sqlite.jdbc)`, `testRuntimeOnly(libs.mysql.connector)` and the `mysql…` inputs of the test task. `gradle/libs.versions.toml`: `hikaricp`, `sqlite-jdbc`, `mysql-connector`. `renovate.json`: the `sqlite-jdbc` rule (the whole rule: it has no other package).
-- `contracts/package-info.java`: its Javadoc takes `ProfileLookup` as the example. Once the menu is gone too, `contracts/` holds nothing else: delete it, or keep it for contracts of your own.
 - **If you kept the scoreboard**: `ScoreboardSettings` and `config-reference.yml` mention `<papi:foliate_joins>`, the placeholder `ProfileModule` registers: change the example.
 - **If PlaceholderAPI is gone**, nothing else uses the placeholder registry: delete `core/placeholder/` and its test, the `placeholders` variable and the line `placeholders.register("version", ...)` in `FoliatePlugin`, and `Clock` (the import and the argument) if nothing else needs it.
 
@@ -177,7 +173,7 @@ Then, where the line is written by hand:
 - `renovate.json`: `allowedVersions` (`/^26\.2\.build\./`), which keeps Renovate on the line, and the text of the rule's `description`;
 - the comment on `mockbukkit` in `gradle/libs.versions.toml` (the artifact name);
 - the Minecraft badge and the requirements in `README.md` (and its status paragraph, if it still says 26.2);
-- the examples that name a version: `Platform` (a Javadoc) and the `"Test 26.2"` in `RootCommandTest`;
+- the examples that name a version: `Platform` (a Javadoc) and the `"Test 26.2"` in `AdministrationCommandsTest`;
 - if you kept the connected-client job, `SPECIFICS_VERSION` and `SPECIFICS_SHA256` in `.github/scripts/client-test.sh`: the first is the **client mod's own version** (the jar is named `hmc-specifics-<minecraft>-<mod version>-fabric-release.jar`), and the checksum changes with the jar. Look at the mod's releases first: a jar for the new line may not exist yet. Compute the checksum with `curl -L <url> | shasum -a 256`.
 
 Find the hand-written ones with `git grep -n '26\.2'`.
