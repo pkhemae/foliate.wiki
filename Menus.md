@@ -21,13 +21,9 @@ Menus are rendered by [zMenu](https://github.com/Maxlego08/zMenu), an optional d
 
 ## Without zMenu
 
-Without zMenu, or when its hook failed to enable, no module offers `Menus`, and `/foliate menu`, which the hook offers itself (`MenuCommand`, in `hooks/zmenu/`), does not exist. A module that wants to open a menu asks the module manager for it, once the modules are enabled:
+Without zMenu, or when its hook failed to enable, `/foliate menu`, which the hook offers itself (`MenuCommand`, in `hooks/zmenu/`), does not exist. Nothing outside the hook knows zMenu.
 
-```java
-modules.enabledOf(Menus.class).stream().findFirst().ifPresent(menus -> /* hand it to the module */);
-```
-
-The rest of the plugin only knows the `Menus` interface, in `contracts.menu`, never zMenu itself. `MenuException`, what the hook throws when the menus cannot be loaded, stays in the hook.
+A module that needs to open menus must not import the hook (a feature never depends on another): give it a narrow interface in `contracts/menu/` that `ZMenuHook` implements, and hand it the hook from `FoliatePlugin`, or ask the module manager once the modules are enabled (`modules.enabledOf(YourInterface.class)`). See [Architecture](Architecture). `MenuException`, what the hook throws when the menus cannot be loaded, stays in the hook.
 
 ## For administrators
 

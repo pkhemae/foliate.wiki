@@ -51,14 +51,14 @@ These are the plugin's own threads rather than the server's async scheduler for 
 
 ## Change the schema
 
-Add a script to `src/main/resources/migrations/` and append its name to the list of the module that owns the table. The database itself knows no table: each part of the plugin that needs one declares its scripts, as `ProfileModule.MIGRATIONS` does, and `FoliatePlugin` gives `Database` all of them.
+Each module keeps its scripts in a folder of its own, `src/main/resources/migrations/<module>/`, and lists them in the order they apply. Add a script to that folder and append it to the list. The database itself knows no table: each module that needs one declares its scripts, as `ProfileModule.MIGRATIONS` does, and `FoliatePlugin` gives `Database` all of them.
 
 ```java
 // ProfileModule
-public static final List<String> MIGRATIONS = List.of("001_create_profiles.sql", "002_add_balance.sql");
+public static final List<String> MIGRATIONS = List.of("profile/001_create_profiles.sql", "profile/002_add_balance.sql");
 ```
 
-With two modules that own tables, `FoliatePlugin` joins their lists:
+With two modules that own tables, `FoliatePlugin` joins their lists, in any order:
 
 ```java
 List<String> migrations = Stream.of(ProfileModule.MIGRATIONS, ShopModule.MIGRATIONS)
@@ -67,7 +67,14 @@ List<String> migrations = Stream.of(ProfileModule.MIGRATIONS, ShopModule.MIGRATI
 Database database = new Database(getDataPath(), () -> config.get().storage(), migrations, getSLF4JLogger());
 ```
 
-Scripts run once, in order, and are recorded in a history table by their **position** in the list, with their name: append, and never reorder, rename, or insert before a script that has shipped. A database whose history names another script at a position stops the start, rather than applying the rest on a schema they do not expect. Never edit one that has shipped. Keep them portable across SQLite and MySQL (`ALTER TABLE x ADD COLUMN y BIGINT NOT NULL DEFAULT 0` is), and keep each to one change: MySQL cannot roll back a script that fails halfway. The tests read the same list, so adding a script is one change.
+Scripts run once and are recorded **by name** in a history table (`foliate_migrations`): only the scripts missing from it run, each module's in the order of its list. What one module adds never moves another one's scripts. The order of the modules does not matter, since a module never uses another one's tables.
+
+- **Append**, never insert: a missing script listed before one of the same module that already ran stops the start, since it would run in another order than on a new database.
+- **Never rename** a script that has shipped: under its new name it would run again. A script the database ran but no module lists is reported in the console.
+- **Never edit** one that has shipped: servers that ran it would not run it again.
+- Names are unique, compared without case as MySQL does, and at most 191 characters long: checked when the plugin starts.
+
+ Keep them portable across SQLite and MySQL (`ALTER TABLE x ADD COLUMN y BIGINT NOT NULL DEFAULT 0` is), and keep each to one change: MySQL cannot roll back a script that fails halfway. The tests read the same list, so adding a script is one change.
 
 How a script is read:
 
@@ -104,8 +111,11 @@ Any data attached to a player needs the same machinery on Folia, and `core.playe
 1. **Load before the player exists.** The pre-login event runs off the tick threads, so it can wait for the database. The value waits for the join; a login that never joins (banned, dropped) is forgotten after five minutes, and a join that finds nothing fresh loads the value again in the background.
 2. **Read from the cache only.** Events, commands and placeholders read an immutable value from a concurrent map, and never block.
 3. **Write behind, in order.** A change replaces the cached value at once and is saved on a storage thread. Every read and write for one player is queued behind the previous one, so a late save can never overwrite a newer one.
-4. **Never invent data.** When the stored value is not known yet, wait for it: saving a fresh one would erase the real one.
-5. **Flush on shutdown.** The last saves are queued like the others, then waited for, before the database closes.
+4. **Write the latest value only.** A save still waiting in the player's queue takes the value as it is when it leaves the queue: changes made meanwhile join it. A thousand changes in a row are a couple of writes, and a login waits behind those only. A save that has left the queue (to wait for a storage thread or a connection) takes no more changes: if it fails, the next change has a save of its own.
+5. **Never invent data.** When the stored value is not known yet, wait for it: saving a fresh one would erase the real one.
+6. **Flush on shutdown.** The last saves are queued like the others, then waited for, before the database closes.
+
+Players already online when a store starts (the plugin enabled by Paper's `/reload` or a plugin manager) are loaded at once, as for a join: their session counts from then.
 
 Read a profile from anywhere, on any thread:
 
@@ -136,7 +146,7 @@ Do not copy `ProfileModule`: give a new store the three things above.
 
 Here a home per player, whole: a module that owns a store (`modules/homes/`).
 
-**1. The table**, `migrations/002_create_homes.sql`:
+**1. The table**, `migrations/homes/001_create_homes.sql`:
 
 ```sql
 CREATE TABLE foliate_homes (
@@ -229,7 +239,7 @@ final class HomeRepository implements PlayerRepository<Home> {
 public final class HomesModule implements Module {
 
     /** The SQL scripts of this module: append them to the list the plugin gives to the Database. */
-    public static final List<String> MIGRATIONS = List.of("002_create_homes.sql");
+    public static final List<String> MIGRATIONS = List.of("homes/001_create_homes.sql");
 
     private final Database database;
     private final PlayerStore<Home> store;
@@ -313,7 +323,7 @@ The home commands live in `modules/homes/` and `HomesModule` offers them (`Subco
 
 Here a balance. Six small changes, none of them in the machinery:
 
-1. **A script**, `migrations/002_add_balance.sql`: `ALTER TABLE foliate_profiles ADD COLUMN balance BIGINT NOT NULL DEFAULT 0;`, appended to `ProfileModule.MIGRATIONS`.
+1. **A script**, `migrations/profile/002_add_balance.sql`: `ALTER TABLE foliate_profiles ADD COLUMN balance BIGINT NOT NULL DEFAULT 0;`, appended to `ProfileModule.MIGRATIONS` as `profile/002_add_balance.sql`.
 2. **The record**: add `long balance` to `PlayerProfile`, give it a value in `create` (`0`) and keep it in `joined` and `seen` (they copy the other fields), and add a method that makes the changed copy: `public PlayerProfile withBalance(long balance)`.
 3. **The SQL**, in `ProfileRepository`: the column in the `SELECT`, the `UPDATE` and the `INSERT`.
 4. **What `/foliate profile` shows**, if it should: a line in `ProfileCommand#show` and in the `command.profile.show` message of each language.

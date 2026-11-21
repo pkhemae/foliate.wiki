@@ -56,8 +56,7 @@ dev.foliate
 │   ├── placeholder/     PlaceholderRegistry
 │   ├── player/          PlayerStore: data kept per player, loaded before they exist and saved in order
 │   └── yaml/            Yaml, the one YAML dialect for the plugin's files
-├── contracts/           what features offer each other: interfaces and value types
-│   └── menu/            Menus
+├── contracts/           what features offer each other: interfaces and value types (none yet)
 ├── modules/             the features: scoreboard, profile (with its subcommand)
 ├── hooks/               integrations with other plugins: placeholderapi, zmenu (with its subcommand)
 └── commands/            the subcommands about the whole plugin: info, reload

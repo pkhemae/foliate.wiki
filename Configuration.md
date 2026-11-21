@@ -78,6 +78,7 @@ A setting read through a ConfigLib `Serializer` of your own (`@SerializeWith`, a
 - The file is only written after the new content has been read and validated, and only when it differs. An invalid file is left exactly as it was, and the previous configuration stays active.
 - An error names the setting and what it takes, such as `config.yml is invalid: storage.mysql.port must be a whole number`, or says what is wrong in the YAML and where: `config.yml is not valid YAML (a key appears twice, line 6, column 3)`. It never quotes a value, which may be a password: the messages are written by the plugin, not taken from ConfigLib or SnakeYAML, whose texts repeat the values.
 - Their values are kept; comments they add and settings the plugin does not know are removed, with a warning for each unknown setting.
+- A decimal for a whole-number setting (`refresh-ticks: 1.5`) is refused rather than cut to `1`; a setting read by a serializer of its own decides for itself. A file not saved as UTF-8 is refused with a message that says so.
 - An empty file gets the defaults.
 - On/off settings are written `true` or `false` (YAML 1.2).
 

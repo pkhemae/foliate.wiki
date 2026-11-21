@@ -20,7 +20,7 @@ core/                                knows nothing of the plugin
 | Part | What it holds | Can depend on |
 | --- | --- | --- |
 | `core/` | Reusable infrastructure: scheduling, the module lifecycle, the command (`RootCommand`, `Subcommand`, `SubcommandProvider`), configuration loading, messages, the database, the machinery for per-player data, YAML | itself |
-| `contracts/` | What one feature offers the others, one package each: `menu` (`Menus`), which lets any module open a menu without depending on the zMenu hook. Interfaces and value types only: the implementations stay in their module or hook | `core` and itself |
+| `contracts/` | What one feature offers the others, one package each. Empty in the template, whose features need nothing from each other. Interfaces and value types only: the implementations stay in their module or hook | `core` and itself |
 | `modules/` | The plugin's features, one package each: `scoreboard`, `profile`, each with its subcommands if it has any | `core`, `contracts` and itself |
 | `hooks/` | Integrations with other plugins, one package each: `placeholderapi`, `zmenu` | `core`, `contracts` and itself |
 | `commands/` | The subcommands about the plugin as a whole: `info`, `reload` | `core` and `contracts` |
@@ -31,8 +31,8 @@ The server test is not a part of the plugin. It lives in its own source set, `sr
 ## The rules
 
 1. **`core` knows nothing of the plugin's features.** It never imports a module, a hook, a command, `contracts` or `PluginConfig`. A service of `core` that needs a setting, or a list of the plugin's data such as the database migrations, receives it from the caller.
-2. **A feature never depends on another feature.** `modules/scoreboard` does not import `modules/profile`. Infrastructure that two features both need belongs in `core`. When a feature needs only to *use* (or to change one value of) what another one keeps, `contracts` holds a narrow interface that the other feature implements, such as `Menus` (implemented by the zMenu hook): the one who needs it never imports the one who implements it. A subcommand of a feature is not another feature: it lives in the feature's package and needs no contract.
-3. **A contract is not infrastructure.** `Menus` is about this plugin's menus, a feature, so it does not belong in `core`, which must stay reusable without knowing what the plugin does. That is why `contracts` is a layer of its own: it may name the plugin's features, `core` may not. It is not a public API for other plugins either: these are internal seams between the parts of this one, free to change with them.
+2. **A feature never depends on another feature.** `modules/scoreboard` does not import `modules/profile`. Infrastructure that two features both need belongs in `core`. When a feature needs only to *use* (or to change one value of) what another one keeps, `contracts` holds a narrow interface that the other feature implements, such as a `Wallet` an economy module would offer: the one who needs it never imports the one who implements it. A subcommand of a feature is not another feature: it lives in the feature's package and needs no contract.
+3. **A contract is not infrastructure.** A contract such as a `Wallet` that an economy module offers is about a feature of this plugin, so it does not belong in `core`, which must stay reusable without knowing what the plugin does. That is why `contracts` is a layer of its own: it may name the plugin's features, `core` may not. It is not a public API for other plugins either: these are internal seams between the parts of this one, free to change with them.
 4. **A module owns its settings.** Its settings class lives in its package and the module receives a supplier of it, so it never sees the rest of the configuration. See [Configuration](Configuration).
 5. **Only the composition root wires things.** Dependencies are passed through constructors, in `FoliatePlugin#start`, which is the one place that shows what depends on what. There are no static singletons and no injection framework.
 
@@ -40,7 +40,7 @@ A feature is therefore a package (its subcommands included) plus one line in `Fo
 
 ## It is enforced
 
-`ArchitectureTest` reads every mention of the plugin's packages in the source files of `src/main` (plain, wildcard and static imports, and qualified names) and fails, naming the file and the reference, when a part reaches for something it may not depend on: `core` for `contracts` or a feature, a feature for another feature. A rule that nobody checks erodes, so a change that breaks the layout does not pass the build. The server test's source set is left out of the rule, since it tests everything.
+`ArchitectureTest` checks the plugin's compiled classes with [ArchUnit](https://www.archunit.org/): a layered architecture (the composition root, then `core`, `contracts`, and the modules, hooks and commands), and slices within `modules` and `hooks` that must not depend on each other. It fails, naming the class, the line and the dependency, when a part reaches for something it may not depend on: `core` for `contracts` or a feature, a feature for another feature, anything for the composition root. Being on the bytecode, it sees every real dependency (an import, a constant, a lambda) and no mention in a comment. A rule that nobody checks erodes, so a change that breaks the layout does not pass the build. The server test's source set is left out of the rule, since it tests everything.
 
 ## Why this shape
 

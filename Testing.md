@@ -105,6 +105,8 @@ assertEquals("Bonjour Alex", plain(messages.render(Locale.FRENCH, "greeting", Pl
 | a permission | `PluginYmlTest#theCodeAndThePluginYmlNameTheSamePermissions` | a `PERMISSION` constant next to the subcommand **and** the node in `build.gradle.kts` |
 | a message | `BundledLanguagesTest` | add it to every language |
 | a class in a new package | `ArchitectureTest` | add `package-info.java` with `@NullMarked` (it checks that too); keep to the layering ([Architecture](Architecture)) |
+| code that can give or take `null` | the compilation, `[NullAway]` | every package is `@NullMarked`: mark what may be null with `@Nullable` (from `org.jspecify.annotations`), or make sure it is not. NullAway checks the plugin and the server test; unit tests are left out |
+| anything | the compilation, a `[CheckName]` warning | Error Prone found a likely bug (an ignored future, a comparison by identity...): fix it, or assign a future nobody needs to `_` |
 | a listener or a timer in the plugin | other tests, "Already mocking" | do not start the real plugin in tests ([above](#testing-a-command)) |
 
 ## The smoke test

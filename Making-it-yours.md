@@ -96,21 +96,21 @@ Remove them one at a time, and run `./gradlew build` after each. The quickest ch
 
 ### zMenu and the example menu
 
-**Delete**: `hooks/zmenu/` (its `MenuCommand` with it), `contracts/menu/`, `src/main/resources/inventories/`, and the tests of the hook (`ZMenuHookTest`, `MenuCommandTest`).
+**Delete**: `hooks/zmenu/` (its `MenuCommand` with it), `src/main/resources/inventories/`, and the tests of the hook (`ZMenuHookTest`, `MenuCommandTest`).
 
 **Edit**
 - `FoliatePlugin`: the `ZMenuHook` import and the `hook(modules, ZMenuHook.PLUGIN_NAME, ...)` line. The subcommand went with the hook, which offered it.
 - `build.gradle.kts`: the `foliate.command.menu` permission (`PluginYmlTest` fails until it is gone). `lang/en.yml` and `lang/fr.yml`: the `menu:` messages.
 - `build.gradle.kts`: `compileOnly(libs.zmenu.api)`, `testImplementation(libs.zmenu.api)`, its repository (`repo.groupez.dev`), `"zMenu"` in `softDepend`, the `modrinth("zmenu", ...)` line of `testServerPlugins`, `"zmenu"` in `expectedModules`. `gradle/libs.versions.toml`: the version and the library. `renovate.json`: `fr.maxlego08.menu:zmenu-api`.
-- `ServerTest` (in `src/serverTest`): `menuOpens` and its call, the `Menus` import, and **everything about the typed command**, which exists to type the menu command: `commandIsTyped`, `typedCommand`, `typedByPlayers`, the `Typed` record, the command listener, `TYPED_PROPERTY`, the `typedBefore` variable in `visit`, the imports that become unused (`CopyOnWriteArrayList`, `InventoryType`, `PlayerCommandPreprocessEvent`: the compiler does not flag unused imports) and the sentence about the menu in the class Javadoc. In `build.gradle.kts`, `clientTyped` and its `jvmArgs`.
+- `ServerTest` (in `src/serverTest`): `menuOpens` and its call, the `ZMenuHook` import, and **everything about the typed command**, which exists to type the menu command: `commandIsTyped`, `typedCommand`, `typedByPlayers`, the `Typed` record, the command listener, `TYPED_PROPERTY`, the `typedBefore` variable in `visit`, the imports that become unused (`CopyOnWriteArrayList`, `InventoryType`, `PlayerCommandPreprocessEvent`: the compiler does not flag unused imports) and the sentence about the menu in the class Javadoc. In `build.gradle.kts`, `clientTyped` and its `jvmArgs`.
 
 **CI**: the **typed variant of the connected-client job**, which can only fail without a menu command. The other variants stay, and **this is the part nothing local can check**, so read it once when you are done:
 - `build.yml`: delete the `typed` axis and its `exclude`, then every use of `matrix.typed`: the job `name`, the cache `key`, the artifact `name`, the `TYPED` entry of `env:` (and the `env:` itself if it is left empty, which is invalid).
 - `.github/scripts/client-test.sh`: delete everything that mentions `TYPED`, `TYPED_COMMAND`, `SPECIFICS_*` (the mod and its checksum), `LOADER` (used twice, once in the `launch` command), `typer_pid`, `type_when_joined`, `-PclientTyped`, the final check that the command was typed once per visit, and the `Typed by` pattern in `show_logs`. Keep the `exec 7<>client-in.fifo` pipe: the launcher quits without an open input. An unset variable fails only in CI, with `unbound variable`.
 
-**Docs**: `.github/ISSUE_TEMPLATE/bug_report.md`, the comment of the connected-client job that mentions "an open menu", and `contracts/package-info.java`, whose Javadoc takes `Menus` as its example: once `contracts/` holds nothing, delete it, or keep it for contracts of your own. The template's README, changelog and wiki ([Menus](Menus), [Optional integrations](Optional-integrations)) need nothing from you after a rename.
+**Docs**: `.github/ISSUE_TEMPLATE/bug_report.md`, the comment of the connected-client job that mentions "an open menu", and nothing in `contracts/`, which holds no contract in the template. The template's README, changelog and wiki ([Menus](Menus), [Optional integrations](Optional-integrations)) need nothing from you after a rename.
 
-**Words to grep**: `zmenu`, `menu`, `Menus`, `typed`, `inventories`. `typed` also matches comments like "whoever typed it": ignore those.
+**Words to grep**: `zmenu`, `menu`, `typed`, `inventories`. `typed` also matches comments like "whoever typed it": ignore those.
 
 **When both hooks are gone**, also delete what only they used:
 - `FoliatePlugin`: the generic `hook(...)` helper and the imports it needed (`Module`, `Supplier`, `@Nullable` if nothing else uses it).
@@ -122,7 +122,7 @@ Remove them one at a time, and run `./gradlew build` after each. The quickest ch
 
 The profile example needs the database; the database alone has no user in the template. Remove them together, or keep both.
 
-**Delete**: `modules/profile/` (its `ProfileCommand` with it), `src/main/resources/migrations/`, the profile's check `src/serverTest/java/…/modules/profile/` (`ProfileCheck`), and the tests of the profile (`ProfileModuleTest`, `ProfileCommandTest`, `ProfileRepositoryTest`, `ProfileStorageOnMysqlTest`, …). `core/player/` (`PlayerStore`) is the machinery the profile uses: keep it, with its test, `src/serverTest/java/…/core/player/PlayerStoreChecks.java` (its test uses it) and `src/test/resources/migrations/001_create_visits.sql`, if you will keep data per player of your own; delete all four with the profile otherwise. For the database: `core/storage/`, its tests and `src/test/resources/migrations/`.
+**Delete**: `modules/profile/` (its `ProfileCommand` with it), `src/main/resources/migrations/profile/`, the profile's check `src/serverTest/java/…/modules/profile/` (`ProfileCheck`), and the tests of the profile (`ProfileModuleTest`, `ProfileCommandTest`, `ProfileRepositoryTest`, `ProfileStorageOnMysqlTest`, …). `core/player/` (`PlayerStore`) is the machinery the profile uses: keep it, with its test, `src/serverTest/java/…/core/player/PlayerStoreChecks.java` (its test uses it) and `src/test/resources/migrations/001_create_visits.sql`, if you will keep data per player of your own; delete all four with the profile otherwise. For the database: `core/storage/`, its tests and `src/test/resources/migrations/`.
 
 **Edit**
 - `FoliatePlugin`: the imports; the `Database` lines and `modules.register(database)`; the `modules.register(new ProfileModule(...))` line (the subcommand went with the module, which offered it); for the database, the `database` component of the `Parts` record and the `database` argument of `new Parts(...)`.

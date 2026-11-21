@@ -37,12 +37,14 @@ For a key, in order: the viewer's locale (`fr_CA`), its language (`fr`), the `de
 
 ## The language files belong to the administrator
 
-- The built-in files are copied once, on first start.
-- Adding `lang/de.yml` adds German. Deleting a file removes that language. The `default-locale` must be a language with a file in the folder, or one built into the jar: deleting the file of a built-in language brings its built-in text back, with a warning in the console.
+- Each built-in file is copied once: on first start, or with the update that brings it. `lang/.built-in` lists what was copied, so a file you delete is not copied again; remove its line there to get it back. A folder the server cannot write to is left as it is, with a warning.
+- Adding `lang/de.yml` adds German. Deleting a file removes that language.
+- `default-locale` falls back to its language like a player's locale: `en_US` uses `en.yml`. A built-in language whose file was deleted uses its built-in text, with a warning. A `default-locale` with no text at all is an error: at startup English stands in until it is fixed, and a reload with it is refused.
+- A file that is not saved as UTF-8 says so, and is handled like a broken one.
 - A file whose name is not a locale (`backup.yml`), or a folder named like a language file, is ignored with a warning.
 - Two files for one language (`fr_CA.yml` and `fr-CA.yml`): the first in name order that can be read is used, and the other is ignored with a warning.
 - A file that cannot be read is handled like a broken one, below.
-- A broken file refuses a reload and keeps the previous messages. At startup, the built-in text of its language stands in for it until it is fixed, with an error in the console; a broken file of a language that is not built in is skipped. If `default-locale` names a language with neither a usable file nor built-in text, the plugin does not start.
+- A broken file refuses a reload and keeps the previous messages. At startup, the built-in text of its language stands in for it until it is fixed, with an error in the console; a broken file of a language that is not built in is skipped.
 
 ## Shared tags
 

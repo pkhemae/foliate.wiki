@@ -60,7 +60,7 @@ No class of the other plugin may be loaded when it is absent. Two things guarant
 
 ## Let the rest of the plugin use it
 
-Give the feature an interface in `contracts`, as `Menus` (`contracts.menu`) is for zMenu, and have the hook implement it. The interface holds no code of the other plugin, so the rest of the plugin compiles and runs without it. Once the modules are enabled, `modules.enabledOf(Menus.class)` gives the hook when the plugin is installed and the hook started, and nothing otherwise. A subcommand of the integration lives in the hook's package, and the hook offers it as a `SubcommandProvider`, as `ZMenuHook` does for `/foliate menu` (see [Commands](Commands)): it then exists only when the hook runs. It must not touch a class of the other plugin outside the hook's methods.
+When another feature needs it, give it an interface in `contracts` and have the hook implement it. The interface holds no code of the other plugin, so the rest of the plugin compiles and runs without it. Once the modules are enabled, `modules.enabledOf(Menus.class)` gives the hook when the plugin is installed and the hook started, and nothing otherwise. A subcommand of the integration lives in the hook's package, and the hook offers it as a `SubcommandProvider`, as `ZMenuHook` does for `/foliate menu` (see [Commands](Commands)): it then exists only when the hook runs. It must not touch a class of the other plugin outside the hook's methods.
 
 ## On the test servers
 
