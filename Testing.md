@@ -77,7 +77,8 @@ void pingAnswersToWhoMayUseIt() throws Exception {
 }
 ```
 
-- **`CommandSource`** (in `dev.foliate.testing`) is the `CommandSourceStack` MockBukkit does not give you. `new CommandSource(player)` is a player typing the command; `new CommandSource(sender, executor)` is `/execute as`.
+- **`CommandSource`** (in `dev.foliate.testing`) is the `CommandSourceStack` MockBukkit does not give you. `new CommandSource(player)` is a player typing the command, `new CommandSource(server.getConsoleSender())` the console.
+- **`/execute as`**: give the dispatcher a minimal `execute as <player name> run ...` with `TestCommands.registerExecuteAs(dispatcher, server)`, and type it: `dispatcher.execute("execute as Alex run foliate ping", new CommandSource(server.getConsoleSender()))`. As on the server, the requirements are checked with the source as typed, and the executor only changes when the command runs. Do not build a `CommandSource` with the executor already set: it passes checks that the server does not. `MenuCommandTest` and `ProfileCommandTest` do this.
 - **`PluginYml.registerPermissions(server)`** reads the permissions of the generated `plugin.yml`, defaults included, without starting your plugin. Without it every `execute` throws a `CommandSyntaxException` for lack of permission, with no hint why. **Do not use `MockBukkit.load(YourPlugin.class)` for this**: it starts the plugin's modules, and their listeners and timers then react to every player the test adds.
 - **A command the sender may not use** throws `CommandSyntaxException` (the same "unknown command" a player gets): `assertThrows`.
 - **Grant a permission** with `player.addAttachment(plugin, PingCommand.PERMISSION, true)`; make an operator with `player.setOp(true)`.

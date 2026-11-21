@@ -31,7 +31,7 @@ stop                  stop the server (the plugin saves its data)
 
 Prefer `stop` to Ctrl+C: it lets the plugin disable cleanly and save its data.
 
-A subcommand that only players may use (such as the example menu) answers "Incorrect argument for command" from the console: it is hidden from the console, not broken. And do not start the server with its input redirected from `/dev/null` (as CI does for the smoke test): you could not type `stop`. To drive it from a script, give it a pipe you keep open.
+A subcommand hidden from the console (one whose `isAvailableTo` asks for a player sender) answers "Incorrect argument for command" there: it is hidden, not broken. A subcommand that acts on a player, such as the example menu, says so from the console instead; run it as a player with `execute as <player> run foliate menu`. And do not start the server with its input redirected from `/dev/null` (as CI does for the smoke test): you could not type `stop`. To drive it from a script, give it a pipe you keep open.
 
 ## Join with a real client
 

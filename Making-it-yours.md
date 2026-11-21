@@ -101,7 +101,7 @@ Remove them one at a time, and run `./gradlew build` after each. The quickest ch
 
 **Edit**
 - `FoliatePlugin`: the `ZMenuHook` import and the `hook(modules, ZMenuHook.PLUGIN_NAME, ...)` line. The subcommand went with the hook, which offered it.
-- `build.gradle.kts`: the `foliate.command.menu` permission (`PluginYmlTest` fails until it is gone). `lang/en.yml` and `lang/fr.yml`: the `menu:` messages.
+- `build.gradle.kts`: the `foliate.command.menu` permission (`PluginYmlTest` fails until it is gone). `lang/en.yml` and `lang/fr.yml`: `command.menu` and the `menu:` messages.
 - `build.gradle.kts`: `compileOnly(libs.zmenu.api)`, `testImplementation(libs.zmenu.api)`, its repository (`repo.groupez.dev`), `"zMenu"` in `softDepend`, the `modrinth("zmenu", ...)` line of `testServerPlugins`, `"zmenu"` in `expectedModules`. `gradle/libs.versions.toml`: the version and the library. `renovate.json`: `fr.maxlego08.menu:zmenu-api`.
 - `ServerTest` (in `src/serverTest`): `menuOpens` and its call, the `ZMenuHook` import, and **everything about the typed command**, which exists to type the menu command: `commandIsTyped`, `typedCommand`, `typedByPlayers`, the `Typed` record, the command listener, `TYPED_PROPERTY`, the `typedBefore` variable in `visit`, the imports that become unused (`CopyOnWriteArrayList`, `InventoryType`, `PlayerCommandPreprocessEvent`: the compiler does not flag unused imports) and the sentence about the menu in the class Javadoc. In `build.gradle.kts`, `clientTyped` and its `jvmArgs`.
 

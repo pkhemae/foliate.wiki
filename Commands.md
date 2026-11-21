@@ -111,11 +111,11 @@ node.then(Commands.argument("player", StringArgumentType.word())
 What it shows:
 
 - **An optional argument**: the node itself runs without it, and the argument is a child node.
-- **A permission on the argument only**: anyone may see their own profile (`foliate.command.profile`, everyone), and `foliate.command.profile.others` (operators) is needed to name a player. The same permission is needed to run the no-argument form as someone else (`/execute as`), otherwise it would be a way around it. Without an executor (the console, a command block), there is nobody to show: the command asks for a name. A player the sender cannot see, such as one who vanished, is neither suggested nor found. `requires` on the child hides it from those who may not, but Brigadier asks for the suggestions without applying that requirement: the suggestion provider checks the permission itself.
+- **A permission on the argument only**: anyone may see their own profile (`foliate.command.profile`, everyone), and `foliate.command.profile.others` (operators) is needed to name a player. The same permission is needed to run the no-argument form as someone else (`/execute as`), otherwise it would be a way around it; that one is checked in `executes`, when the command runs (see [The sender and the executor](#the-sender-and-the-executor)). Without an executor (the console, a command block), there is nobody to show: the command asks for a name. A player the sender cannot see, such as one who vanished, is neither suggested nor found. `requires` on the child hides it from those who may not, but Brigadier asks for the suggestions without applying that requirement: the suggestion provider checks the permission itself.
 - **Suggestions**: here the names of the online players that start with what was typed.
 - **A read that cannot block**: the handler runs on the region of whoever typed it, so it reads the profile from the module's cache (`ProfileModule#find`, given to the command) and never from the database. It reads another player's name and unique id, which is safe from any thread, and nothing of their body or location; anything more goes through the [schedulers](Scheduling).
 - **A subcommand of a feature**: it lives in `modules/profile/`, package-private, and `ProfileModule` offers it from `subcommands()`. It reads the module directly, with no interface made for it, and exists only when the profiles are loaded. See [Architecture](Architecture).
-- **Console and `/execute as`**: the executor is the player the command runs as; without one (the console) it asks for a name.
+- **Console and `/execute as`**: the executor, read in `executes`, is the player the command runs as. Without one (the console) it asks for a name; as another player, without `foliate.command.profile.others`, it answers that the sender may not see another player's profile.
 
 The argument is a plain word matched with `getPlayerExact`. Paper also offers native argument types such as `ArgumentTypes.player()`, which accept selectors like `@p` and complete names by themselves:
 
@@ -131,20 +131,40 @@ node.then(Commands.argument("player", ArgumentTypes.player()).executes(context -
 
 A selector is resolved against the world, and on Folia the entities it finds can belong to other regions: if you use one, check what you then touch against [Scheduling](Scheduling). The template's example avoids the question by taking a name.
 
+## The sender and the executor
+
+A command has a **sender**, who typed it, and an **executor**, the entity it runs as. For a player who types it they are the same; `/execute as <player> run foliate ...` changes the executor, and the console has none. Use the executor for what the command acts on, and the sender for permissions and replies.
+
+**Check the executor in `executes`, never in `requires` or `isAvailableTo`.** Brigadier checks requirements while it parses the command, with the source as it was typed; `/execute as` only changes the executor when the command runs. A requirement on the executor therefore sees the sender: it would let `/execute as` get around a check, and refuse a command that would have run as a player. `MenuCommand`, offered by the zMenu hook, opens a menu for the player the command runs as, and checks that there is one when it runs:
+
+```java
+node.executes(context -> {
+    CommandSourceStack source = context.getSource();
+    if (source.getExecutor() instanceof Player player) {
+        open.accept(player, MENU);
+    } else {
+        messages.send(source.getSender(), "command.menu.player-required");
+    }
+    return Command.SINGLE_SUCCESS;
+});
+```
+
+Whoever has its permission sees it, the console included. From the console, `foliate menu` answers that only a player can open a menu, and `execute as Alex run foliate menu` opens it for Alex.
+
+A command that reads or **spends something of the executor** (a balance, a home, an inventory) must not let anyone run it as someone else for free: when the executor is not the sender, refuse, or require a permission for it, in `executes`, as `ProfileCommand` does for other players' profiles.
+
 ## Subcommands for some senders only
 
-Override `isAvailableTo` to hide a subcommand from senders it makes no sense for. `MenuCommand`, offered by the zMenu hook, is only available when the command runs as a player:
+Override `isAvailableTo` to hide a subcommand from senders it makes no sense for: they can neither see nor run it. Like a requirement, it sees the source as typed, before `/execute` changes it, so it depends on the **sender** only. It is evaluated often, every time the server works out which commands a sender has, and from any thread: keep it cheap and free of side effects. A subcommand that only a player may type:
 
 ```java
 @Override
 public boolean isAvailableTo(CommandSourceStack source) {
-    return source.getExecutor() instanceof Player;
+    return source.getSender() instanceof Player;
 }
 ```
 
-Use the **executor** for what the command acts on (it differs from the sender under `/execute as`) and the **sender** for permissions and replies.
-
-A command that reads or **spends something of the executor** (a balance, a home, an inventory) must not let anyone run it as someone else for free: refuse when `executor != sender`, or require a permission for it, as `ProfileCommand` does for other players' profiles.
+That one is also hidden from the console under `/execute as`, since the console is still the sender. To let the console run a command as a player, leave `isAvailableTo` alone and check the executor in `executes`, as above.
 
 ## Threading
 
@@ -157,4 +177,4 @@ A handler runs on the region of whoever typed the command, or on the global regi
 | `info` | `foliate.command.info` | operators |
 | `reload` | `foliate.command.reload` | operators |
 | `profile` | `foliate.command.profile`, and `foliate.command.profile.others` to name a player | everyone, and operators; offered by `ProfileModule`, so it only exists when the database is running |
-| `menu` | `foliate.command.menu` | everyone; offered by the zMenu hook, so it only exists when zMenu is installed and the hook started |
+| `menu` | `foliate.command.menu` | everyone; offered by the zMenu hook, so it only exists when zMenu is installed and the hook started. From the console: `execute as <player> run foliate menu` |
