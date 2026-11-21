@@ -96,28 +96,105 @@ The `default` of a node in `build.gradle.kts` decides who has it when nobody gra
 
 ## Arguments
 
-`build` receives the node of the subcommand; add arguments with Brigadier as usual: `IntegerArgumentType.integer(1)` (with a minimum, and optionally a maximum), `StringArgumentType.word()`, `BoolArgumentType.bool()` work as in any Brigadier command, and Paper adds native types such as `ArgumentTypes.player()` (below). `ProfileCommand` (`/foliate profile [player]`) is the worked example:
+`build` receives the node of the subcommand; add arguments with Brigadier as usual: `IntegerArgumentType.integer(1)` (with a minimum, and optionally a maximum), `StringArgumentType.word()`, `BoolArgumentType.bool()` work as in any Brigadier command, and Paper adds native types such as `ArgumentTypes.player()` (below).
+
+### About yourself or another player
+
+A subcommand of the shape `/foliate <thing> [player]`, which shows something about the player who runs it or about the one named, has many checks to get right. `core.command.PlayerTarget` makes them all, so the subcommand only says what to do for its target. `ProfileCommand` (`/foliate profile [player]`) is the worked example; here a `stats` subcommand:
 
 ```java
-// /foliate profile: the one who runs it
+final class StatsCommand implements Subcommand {
+
+    /** To see one's own stats. Declared in the plugin.yml with the other nodes. */
+    static final String PERMISSION = "foliate.command.stats";
+
+    /** To see another player's stats, by name or by running the command as them. */
+    static final String PERMISSION_OTHERS = "foliate.command.stats.others";
+
+    private final Function<UUID, OptionalInt> kills;
+    private final MessageService messages;
+    private final PlayerTarget target;
+
+    /** @param kills the cached kills of an online player, from the module that keeps them */
+    StatsCommand(Function<UUID, OptionalInt> kills, MessageService messages, Server server) {
+        this.kills = kills;
+        this.messages = messages;
+        this.target = new PlayerTarget(server, messages, PERMISSION_OTHERS, "command.stats");
+    }
+
+    @Override
+    public String name() {
+        return "stats";
+    }
+
+    @Override
+    public String permission() {
+        return PERMISSION;
+    }
+
+    @Override
+    public void build(LiteralArgumentBuilder<CommandSourceStack> node) {
+        target.addTo(node, this::show);
+    }
+
+    private void show(CommandSender sender, Player player) {
+        OptionalInt count = kills.apply(player.getUniqueId());
+        if (count.isEmpty()) {
+            // Checked online, but they may have quit since, or not be loaded yet.
+            messages.send(sender, "command.stats.not-loaded", Placeholder.unparsed("player", player.getName()));
+            return;
+        }
+        messages.send(
+                sender,
+                "command.stats.show",
+                Placeholder.unparsed("player", player.getName()),
+                Placeholder.unparsed("kills", String.valueOf(count.getAsInt())));
+    }
+}
+```
+
+The refusals are messages of the subcommand's own, in the section given to `PlayerTarget`: `name-required`, `unknown` (given `<player>`, the name as typed) and `others-denied`, next to its own messages:
+
+```yaml
+command:
+  stats:
+    show: "<prefix><white><player></white>: <kills> kills"
+    not-loaded: "<prefix><red>The stats of <white><player></white> are not loaded yet."
+    name-required: "<prefix><red>Name a player: <white>/foliate stats \\<player></white>"
+    unknown: "<prefix><red><white><player></white> is not online."
+    others-denied: "<prefix><red>You may not see another player's stats."
+```
+
+Write the section inline, as a string literal, in `new PlayerTarget(...)`: `MessageKeysTest` finds it there and checks that the three keys are in `messages.yml`. A section held in a constant, or swapped with the permission, fails that test with a message saying so. Both permissions are declared in `build.gradle.kts`, as for any subcommand.
+
+What `PlayerTarget` checks:
+
+- **Without a name**, the target is the executor: the player who typed it, or the one given to `/execute as`. Oneself is always allowed; another player needs the `others` permission. That check is made in `executes`, when the command runs (see [The sender and the executor](#the-sender-and-the-executor)). A source with no player as executor (the console, a command block) gets `name-required`.
+- **With a name**, the argument `requires` the `others` permission of the sender, whom `/execute as` does not change. The name is matched whole with `getPlayerExact`, whatever its case. A player who is offline, or whom the sender cannot see (one who vanished), gets `unknown`, as if not online.
+- **Suggestions**: the online players whose name starts with what was typed, only to a sender with `others`, and only those the sender can see. Brigadier asks for suggestions without applying the argument's requirement, so the suggestion provider checks the permission itself.
+
+What the action may do:
+
+- It runs on the **sender's region**: the region of the player who typed the command, the global region for the console. It may read the target's name and unique id, which are safe from any thread, and data the plugin keeps by unique id, such as a cache (`ProfileModule#find` for the profile). Anything of the target's body, location or world goes through the target's scheduler (see [Scheduling](Scheduling)).
+- The target was online when it was checked, but their quit is handled on their own region, at the same time: a lookup in a cache **must cope with finding nothing**, as the profile command does with its `not-loaded` message.
+
+`addTo` sets the node's `executes` and adds the argument, so the subcommand adds nothing else that executes. In raw Brigadier, it amounts to:
+
+```java
+// /foliate stats: the executor, checked when the command runs
 node.executes(context -> { /* ... */ });
-// /foliate profile <player>: another player, with a permission of its own
+// /foliate stats <player>: another player, with a permission of its own
 node.then(Commands.argument("player", StringArgumentType.word())
         .requires(source -> source.getSender().hasPermission(PERMISSION_OTHERS))
-        .suggests((context, suggestions) -> { /* the online players */ })
+        .suggests((context, suggestions) -> { /* the online players the sender can see */ })
         .executes(context -> { /* ... */ }));
 ```
 
-What it shows:
+`ProfileCommand` also shows **a subcommand of a feature**: it lives in `modules/profile/`, package-private, and `ProfileModule` offers it from `subcommands()`. It reads the module directly, with no interface made for it, and exists only when the profiles are loaded. See [Architecture](Architecture).
 
-- **An optional argument**: the node itself runs without it, and the argument is a child node.
-- **A permission on the argument only**: anyone may see their own profile (`foliate.command.profile`, everyone), and `foliate.command.profile.others` (operators) is needed to name a player. The same permission is needed to run the no-argument form as someone else (`/execute as`), otherwise it would be a way around it; that one is checked in `executes`, when the command runs (see [The sender and the executor](#the-sender-and-the-executor)). Without an executor (the console, a command block), there is nobody to show: the command asks for a name. A player the sender cannot see, such as one who vanished, is neither suggested nor found. `requires` on the child hides it from those who may not, but Brigadier asks for the suggestions without applying that requirement: the suggestion provider checks the permission itself.
-- **Suggestions**: here the names of the online players that start with what was typed.
-- **A read that cannot block**: the handler runs on the region of whoever typed it, so it reads the profile from the module's cache (`ProfileModule#find`, given to the command) and never from the database. It reads another player's name and unique id, which is safe from any thread, and nothing of their body or location; anything more goes through the [schedulers](Scheduling).
-- **A subcommand of a feature**: it lives in `modules/profile/`, package-private, and `ProfileModule` offers it from `subcommands()`. It reads the module directly, with no interface made for it, and exists only when the profiles are loaded. See [Architecture](Architecture).
-- **Console and `/execute as`**: the executor, read in `executes`, is the player the command runs as. Without one (the console) it asks for a name; as another player, without `foliate.command.profile.others`, it answers that the sender may not see another player's profile.
+### Other player arguments
 
-The argument is a plain word matched with `getPlayerExact`. Paper also offers native argument types such as `ArgumentTypes.player()`, which accept selectors like `@p` and complete names by themselves:
+`PlayerTarget` takes a plain word, matched with `getPlayerExact`. Paper also offers native argument types such as `ArgumentTypes.player()`, which accept selectors like `@p` and complete names by themselves:
 
 ```java
 node.then(Commands.argument("player", ArgumentTypes.player()).executes(context -> {
@@ -129,7 +206,7 @@ node.then(Commands.argument("player", ArgumentTypes.player()).executes(context -
 }));
 ```
 
-A selector is resolved against the world, and on Folia the entities it finds can belong to other regions: if you use one, check what you then touch against [Scheduling](Scheduling). The template's example avoids the question by taking a name.
+A selector is resolved against the world, and on Folia the entities it finds can belong to other regions: if you use one, check what you then touch against [Scheduling](Scheduling). `PlayerTarget` avoids the question by taking a name.
 
 ## The sender and the executor
 
@@ -151,7 +228,7 @@ node.executes(context -> {
 
 Whoever has its permission sees it, the console included. From the console, `foliate menu` answers that only a player can open a menu, and `execute as Alex run foliate menu` opens it for Alex.
 
-A command that reads or **spends something of the executor** (a balance, a home, an inventory) must not let anyone run it as someone else for free: when the executor is not the sender, refuse, or require a permission for it, in `executes`, as `ProfileCommand` does for other players' profiles.
+A command that reads or **spends something of the executor** (a balance, a home, an inventory) must not let anyone run it as someone else for free: when the executor is not the sender, refuse, or require a permission for it, in `executes`. `PlayerTarget` makes that check for a subcommand about a player, such as `ProfileCommand` for other players' profiles (see [About yourself or another player](#about-yourself-or-another-player)).
 
 ## Subcommands for some senders only
 

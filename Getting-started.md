@@ -52,7 +52,7 @@ dev.foliate
 │   ├── config/          ConfigService, which loads any settings class
 │   ├── message/         MessageService
 │   ├── storage/         Database, Migrations, StorageSettings, SqlErrors
-│   ├── command/         RootCommand, Subcommand, SubcommandProvider
+│   ├── command/         RootCommand, Subcommand, SubcommandProvider, PlayerTarget
 │   ├── placeholder/     PlaceholderRegistry
 │   ├── player/          PlayerStore: data kept per player, loaded before they exist and saved in order
 │   ├── yaml/            Yaml, the one YAML dialect for the plugin's files

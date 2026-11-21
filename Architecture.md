@@ -19,7 +19,7 @@ core/                                knows nothing of the plugin
 
 | Part | What it holds | Can depend on |
 | --- | --- | --- |
-| `core/` | Reusable infrastructure: scheduling, the module lifecycle, the command (`RootCommand`, `Subcommand`, `SubcommandProvider`), configuration loading, messages, the database, the machinery for per-player data, YAML | itself |
+| `core/` | Reusable infrastructure: scheduling, the module lifecycle, the command (`RootCommand`, `Subcommand`, `SubcommandProvider`, `PlayerTarget`), configuration loading, messages, the database, the machinery for per-player data, YAML | itself |
 | `contracts/` | What one feature offers the others, one package each. Empty in the template, whose features need nothing from each other. Interfaces and value types only: the implementations stay in their module or hook | `core` and itself |
 | `modules/` | The plugin's features, one package each: `scoreboard`, `profile`, each with its subcommands if it has any | `core`, `contracts` and itself |
 | `hooks/` | Integrations with other plugins, one package each: `placeholderapi`, `zmenu` | `core`, `contracts` and itself |
