@@ -16,6 +16,8 @@ The first start needs the [Minecraft EULA](https://aka.ms/MinecraftEULA) accepte
 ./gradlew runFolia -PacceptEula=true
 ```
 
+`runFolia` gives the server 2 region threads (`threaded-regions.threads` in `run/config/paper-global.yml`, set from `testServerRegionThreads` in `build.gradle.kts`). Left to itself, Folia takes half the cores, and **below ten cores it ticks every region on one thread**: two players far apart would then never run at the same time, and a mistake about shared state could stay hidden. A real server below ten cores also ticks all its regions on one thread, unless `threaded-regions.threads` is set in its own `config/paper-global.yml`.
+
 The server listens on the default port. To use another one (two servers at once, or a port already taken), create `run/server.properties` with `server-port=25581` before the first start; the server fills in the rest.
 
 ## Type commands in the console

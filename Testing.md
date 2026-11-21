@@ -111,10 +111,13 @@ starts a real Folia server with the server test jar instead of the plugin jar, l
 - an entity timer stops when cancelled, and stops by itself, without staying among the timers the plugin keeps, when its entity is removed;
 - a teleport requested from another thread moves the entity;
 - work for a removed entity is rejected;
+- two regions 10,000 blocks apart tick at the same time, on two threads (`distantRegionsTickInParallel`): an entity timer in each, each run on its own region, and the two seen running at once;
 - the commands are registered and run, the database answers, and every module reloads;
 - every expected module is enabled, and the plugin logged no error.
 
 CI runs it on every pull request, with and without the optional plugins. `./gradlew runServer -PserverTest=true` does the same on Paper.
+
+The Folia test server runs **2 region threads**. Before each start, `runFolia` writes `threads: 2` under `threaded-regions` in `run/config/paper-global.yml` (`testServerRegionThreads` in `build.gradle.kts`): only that line on an existing file, and only that section on a fresh one, which the server completes on its first start with a warning that the file has no version. Without it, Folia would tick every region on one thread below ten cores, which covers CI runners and most laptops: nothing would run in parallel, and `distantRegionsTickInParallel` fails with one thread. The step loads chunks 5,000 blocks on each side of spawn, so the run allows 90 seconds in all, for a fresh world on a slow runner.
 
 It needs the Minecraft EULA accepted like any other run. The build and release workflows pass `-PacceptEula=true` instead of editing `run/eula.txt`; remove those steps from `.github/workflows/` if you do not agree to the EULA.
 

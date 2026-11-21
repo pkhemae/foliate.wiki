@@ -48,6 +48,8 @@ modules.register(new RewardsModule(() -> rewards.get().daily(), messages));
 
 The name must be a `.yml` file directly in the plugin folder. Each service is a module of its own, named after its file: `config` for `config.yml`, `config:rewards` for `rewards.yml`, so it never takes the name of a feature. Like `config.yml`, the file is required (a broken one stops the start), reloads with `/foliate reload`, and has its own migrations (the `List.of()` above). `PluginConfigTest` only holds `config.yml` still: give the new file a test of its own if you want the same.
 
+Two services may load at the same time. The `ModuleManager` enables and reloads modules one at a time, but a file reloaded by a command of its own, outside it, could meet another load. ConfigLib is not safe for that: every file of the plugin goes through the same objects of the library, which keep what they are working on in fields. So `ConfigService` holds one lock, shared by every service, around ConfigLib's reading and writing only; the file itself is read, written and validated outside it. Two loads of the **same** service at once are not covered: both would write the same file. Reload a file from one place at a time.
+
 ## Update the reference file
 
 The file a fresh install gets is the contract with administrators, and a test holds it still: `PluginConfigTest#freshInstallWritesTheReferenceFile` compares it with `src/test/resources/config-reference.yml`. **Adding, renaming or re-documenting a setting makes that test fail until the reference follows**, with a long "expected / but was" of YAML. Update it so:
