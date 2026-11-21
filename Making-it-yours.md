@@ -14,7 +14,7 @@ Four jobs, in this order: rename the template, publish it as your project, remov
 | `newGroup` | the base package and its source folders |
 | `newRepository` | the GitHub repository the website and the links point to |
 
-It checks its inputs before touching anything, refuses to run with uncommitted changes, and removes itself from the build when done. Run it once, on a clean checkout, before writing any code of your own, then run `./gradlew build`. Should a rename go wrong, `git checkout . && git clean -fd` brings the tree back.
+It checks its inputs before touching anything, refuses to run with uncommitted changes, and removes itself from the build when done. The lower-case name becomes the command and the start of many identifiers, so a name that is a Java keyword or a restricted identifier once lower-cased (`Static`, `New`, `Switch`, `Record`) is refused: add a word, such as `StaticCraft`. It works with the configuration cache on (`--configuration-cache`). Run it once, on a clean checkout, before writing any code of your own, then run `./gradlew build`. Should a rename go wrong, `git checkout . && git clean -fd` brings the tree back.
 
 What it does to the documents, because they describe the template and not your plugin:
 
@@ -74,6 +74,7 @@ Remove them one at a time, and run `./gradlew build` after each. The quickest ch
 - `PluginConfigTest`: the `scoreboard:` cases and the assertions on `scoreboard()`.
 - `src/test/resources/config-reference.yml`: the `scoreboard:` section (see [Configuration](Configuration)).
 - `build.gradle.kts`: `implementation(libs.fastboard)` and `"scoreboard"` in `expectedModules`. `gradle/libs.versions.toml`: the `fastboard` version and library.
+- `THIRD-PARTY-NOTICES`: the FastBoard entry, and FastBoard in the MIT licence's heading and copyright lines. `ArchitectureTest`: `fr.mrmicky.fastboard..` in `BUNDLED_LIBRARIES` (nothing fails if it stays, but the grep finds it).
 
 **Docs**: `CLAUDE.md` (an example mentions `config.get().scoreboard()`), and a comment in `ConfigService` that takes `scoreboard: {}` as its example. After a rename the README and the changelog are already yours and the wiki pages are the template's: nothing to do there.
 
@@ -130,7 +131,7 @@ The profile example needs the database; the database alone has no user in the te
 - `ServerTestPlugin` (in `src/serverTest`): the `ProfileCheck` and `ProfileModule` imports and the `enabledOf(ProfileModule.class)` line in `checks`; for the database, `parts.database()` in `started`.
 - `ServerTest` (in `src/serverTest`): `profileCommandRuns` and its call, `profilesEnabled`, the `ProfileModule` import, `"foliate profile"` in `commandsAreRegistered`; for the database, the `Database` constructor parameter, field and import, and `databaseAnswers` and its call.
 - `PluginConfig`: the `storage` field, its comment, getter, import and `validate()` call. `PluginConfigTest`: the `storage:` cases and assertions (`settingsLeftEmptyKeepTheirDefault` loops over the empty settings of all sections: it is left with the ones you kept). `config-reference.yml`: the `storage:` section.
-- `build.gradle.kts`: `"storage"` and `"profiles"` in `expectedModules`; for the database, `implementation(libs.hikaricp)`, `testRuntimeOnly(libs.sqlite.jdbc)`, `testRuntimeOnly(libs.mysql.connector)` and the `mysql…` inputs of the test task. `gradle/libs.versions.toml`: `hikaricp`, `sqlite-jdbc`, `mysql-connector`. `renovate.json`: the `sqlite-jdbc` rule (the whole rule: it has no other package).
+- `build.gradle.kts`: `"storage"` and `"profiles"` in `expectedModules`; for the database, `implementation(libs.hikaricp)`, `testRuntimeOnly(libs.sqlite.jdbc)`, `testRuntimeOnly(libs.mysql.connector)`, the `mysql…` inputs of the test task, and the `exclude` of HikariCP's `JavassistProxyFactory` in `shadowJar`. For the database too, `THIRD-PARTY-NOTICES`: the HikariCP entry and its name in the Apache licence's heading; `ArchitectureTest`: `com.zaxxer.hikari..` in `BUNDLED_LIBRARIES` (the same). `gradle/libs.versions.toml`: `hikaricp`, `sqlite-jdbc`, `mysql-connector`. `renovate.json`: the `sqlite-jdbc` rule (the whole rule: it has no other package).
 - **If you kept the scoreboard**: `ScoreboardSettings` and `config-reference.yml` mention `<papi:foliate_joins>`, the placeholder `ProfileModule` registers: change the example.
 - **If PlaceholderAPI is gone**, nothing else uses the placeholder registry: delete `core/placeholder/` and its test, the `placeholders` variable and the line `placeholders.register("version", ...)` in `FoliatePlugin`, and `Clock` (the import and the argument) if nothing else needs it.
 
@@ -174,7 +175,7 @@ Then, where the line is written by hand:
 - the comment on `mockbukkit` in `gradle/libs.versions.toml` (the artifact name);
 - the Minecraft badge and the requirements in `README.md` (and its status paragraph, if it still says 26.2);
 - the examples that name a version: `Platform` (a Javadoc) and the `"Test 26.2"` in `AdministrationCommandsTest`;
-- if you kept the connected-client job, `SPECIFICS_VERSION` and `SPECIFICS_SHA256` in `.github/scripts/client-test.sh`: the first is the **client mod's own version** (the jar is named `hmc-specifics-<minecraft>-<mod version>-fabric-release.jar`), and the checksum changes with the jar. Look at the mod's releases first: a jar for the new line may not exist yet. Compute the checksum with `curl -L <url> | shasum -a 256`.
+- if you kept the connected-client job, `SPECIFICS_VERSION` and `SPECIFICS_SHA256` in `.github/scripts/client-test.sh`: the first is the **client mod's own version** (the jar is named `hmc-specifics-<minecraft>-<mod version>-fabric-release.jar`), and the checksum changes with the jar. Look at the mod's releases first: a jar for the new line may not exist yet. The comment at the top of the script says how to read the checksum GitHub records for the jar; `curl -L <url> | shasum -a 256` computes the same. Renovate does not bump these.
 
 Find the hand-written ones with `git grep -n '26\.2'`.
 

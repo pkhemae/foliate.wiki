@@ -68,4 +68,4 @@ To have the other plugin on `runFolia` and required by the smoke test, add it to
 
 ## Libraries that are not plugins
 
-A library you bundle goes in `implementation(...)`. It is shaded into the jar and relocated under your own package automatically, so it cannot clash with the copy another plugin ships.
+A library you bundle goes in `implementation(...)`. It is shaded into the jar and relocated under your own package automatically, so it cannot clash with the copy another plugin ships. Give it an entry in `THIRD-PARTY-NOTICES` (its licence and copyright), which goes into the jar with it, and add its package to `BUNDLED_LIBRARIES` in `ArchitectureTest`: the server test's classes are not relocated, so the test keeps them from using it.

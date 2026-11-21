@@ -64,7 +64,7 @@ void setUp() throws Exception {
     MessageService messages = new MessageService(
             directory, getClass().getClassLoader()::getResourceAsStream, () -> config.get().defaultLocale(), NOPLogger.NOP_LOGGER);
     messages.enable(); // without it a message is shown as its key
-    dispatcher = TestCommands.foliate(new PingCommand(messages)); // /foliate, with this subcommand only
+    dispatcher = TestCommands.dispatcher(new PingCommand(messages)); // /foliate, with this subcommand only
 }
 
 @Test
@@ -199,7 +199,7 @@ One variant (hooks on, `typed` true) runs a **Fabric** client with the mod [hmc-
 ### Things to know
 
 - The job downloads the Minecraft client from Mojang, and falls under the EULA like the smoke test: remove it from the workflow if you do not agree.
-- Pinned: the HeadlessMC launcher jar and the hmc-specifics jar, each by version and SHA-256. Not pinned: the Fabric installer and loader that HeadlessMC resolves at run time, and the Minecraft client, so a new Fabric release can change the typed variant without a change of ours.
+- Pinned: the HeadlessMC launcher jar and the hmc-specifics jar, each by version and SHA-256. Renovate does not bump them, since it cannot compute the checksum of a release's file: the comment at the top of `client-test.sh` says how to bump a version and its checksum together, by hand. Not pinned: the Fabric installer and loader that HeadlessMC resolves at run time, and the Minecraft client, so a new Fabric release can change the typed variant without a change of ours.
 - When you change the Minecraft version in `gradle/libs.versions.toml`, the script follows it, but `SPECIFICS_VERSION` and `SPECIFICS_SHA256` in `.github/scripts/client-test.sh` must be changed with it (the jar is named after the Minecraft version), and the cache key changes by itself.
 - A headless client draws nothing, so what the screen shows is not checked. Clicking in a menu is not covered: the client's `click` command logs the coordinates it was given but the server saw no inventory click ([#56](https://github.com/pkhemae/foliate/issues/56)).
 
@@ -209,4 +209,4 @@ One variant (hooks on, `typed` true) runs a **Fabric** client with the mod [hmc-
 
 ## The renamed template
 
-CI renames the template (`renameTemplate`), checks that nothing of its name is left in the files or their names, and builds and tests the result. In a plugin made from the template that job has nothing to do and skips itself; you can delete it.
+CI renames the template (`renameTemplate`) with the configuration cache on, checks that nothing of its name is left in the files or their names, and builds and tests the result. It also checks that a name the task must refuse (a Java keyword once lower-cased) is refused and leaves the tree untouched. In a plugin made from the template that job has nothing to do and skips itself; you can delete it.

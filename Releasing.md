@@ -9,18 +9,20 @@ git tag v1.2.0
 git push origin v1.2.0
 ```
 
-The release workflow (`.github/workflows/release.yml`) then:
+The release workflow (`.github/workflows/release.yml`) then runs two jobs. The first, `build`, has a token that can only read the repository:
 
-1. refuses a tag that is not a version (`v1.2.0`, `v1.2.0-rc.1`) or is not on `main`;
+1. it refuses a tag that is not a version (`v1.2.0`, `v1.2.0-rc.1`) or is not on `main`;
 2. builds the plugin as that version and runs the tests;
 3. runs the Folia smoke test, on the server test jar: the jar it is about to release, entry for entry, plus the server test (see [Testing](Testing#where-it-lives));
-4. publishes a GitHub release with the plugin jar from `build/libs/` attached (never the server test jar, which stays in `build/server-test/`) and generated notes.
+4. sets the plugin jar from `build/libs/` aside (the one without `-plain`, and never the server test jar, which stays in `build/server-test/`) and hands it to the next job as an artifact.
 
-A tag with a suffix, such as `v1.2.0-rc.1`, is published as a pre-release.
+The second, `publish`, is the only one that can write to the repository. It runs no build tool and does not check out the code: Gradle, its plugins and the test server never run next to that token. It downloads the jar, writes its SHA-256 checksum next to it as `<jar>.sha256`, and publishes a GitHub release with both files and generated notes. A user checks a download with `sha256sum -c <jar>.sha256`.
+
+A tag with a suffix, such as `v1.2.0-rc.1`, is published as a pre-release. If a release already exists for the tag (an earlier attempt, or one drafted by hand), its files are replaced. "Re-run failed jobs" on a failed `publish` reuses the jar `build` made, which is kept 7 days; after that, "Re-run all jobs" builds it again.
 
 Before tagging, move the entries under "Unreleased" in `CHANGELOG.md` to a section for the new version. `gradle.properties` keeps the next snapshot version: bump it after a release.
 
-What it needs from your repository: GitHub Actions enabled, and permission for the workflow to write to the repository's contents (it declares `contents: write` itself, which an organisation policy can restrict).
+What it needs from your repository: GitHub Actions enabled, and permission for the workflow to write to the repository's contents (the `publish` job declares `contents: write` itself, which an organisation policy can restrict).
 
 **The smoke test runs under the Minecraft EULA.** Step 3 starts a real server with `-PacceptEula=true`, which accepts the [Minecraft EULA](https://aka.ms/MinecraftEULA) on the runner on your behalf. The CI workflow does the same for its smoke tests. If you do not agree to it, remove those steps (and the connected-client job, which also downloads Minecraft) from `.github/workflows/`.
 
@@ -34,9 +36,13 @@ What it needs from your repository: GitHub Actions enabled, and permission for t
 | Folia smoke test | the plugin tests itself on a real Folia server, with and without the optional plugins (a `hooks` matrix) | always; drop the `hooks` matrix if you removed both hooks |
 | Folia test with a connected client | a headless Minecraft client joins: what needs a player (see [Testing](Testing)); it has a `hooks` matrix too, and a variant that types the menu command | you want it. Without a menu command only the typed variant goes; without the hooks, drop the matrix. With everything removed it only checks the language of the messages |
 | Storage on MySQL and MariaDB | the profile storage on real servers | you kept `modules/profile` and `core/storage`, and want MySQL and MariaDB checked |
-| Rename the template | that the template can still be renamed | never, in a plugin made from it: it skips itself, and you can delete it |
+| Rename the template | that the template can still be renamed, with the configuration cache on, and that a name it must refuse is refused without touching the tree | never, in a plugin made from it: it skips itself, and you can delete it |
 
 After removing a feature, remove the jobs that test it; a job that tests a deleted class fails. [Making it yours](Making-it-yours) lists them per feature.
+
+## Licences of the bundled libraries
+
+The plugin jar bundles FastBoard, ConfigLib, HikariCP and SnakeYAML Engine, and their licences ask for their notices to travel with them. `THIRD-PARTY-NOTICES`, at the root of the repository, lists each one with its licence and copyright, and `shadowJar` puts it in the jar as `META-INF/THIRD-PARTY-NOTICES`. A library you add to the bundle gets an entry there; one you remove loses it.
 
 ## Outbound connections
 
