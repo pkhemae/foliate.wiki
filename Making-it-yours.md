@@ -77,7 +77,7 @@ Remove them one at a time, and run `./gradlew build` after each. The quickest ch
 
 **CI and docs**: the scoreboard word in the comment of the connected-client job in `build.yml`; `CLAUDE.md` (an example mentions `config.get().scoreboard()`); a Javadoc in `MessageService` that mentions scoreboard lines. After a rename the README and the changelog are already yours and the wiki pages are the template's: nothing to do there.
 
-**Words to grep**: `scoreboard`, `fastboard`. `ArchitectureTest` names `modules.scoreboard` in the sample of its own rule: it is only text, but change it to a name that exists.
+**Words to grep**: `scoreboard`, `fastboard`.
 
 ### PlaceholderAPI
 
@@ -116,7 +116,7 @@ Remove them one at a time, and run `./gradlew build` after each. The quickest ch
 - `FoliatePlugin`: the generic `hook(...)` helper and the imports it needed (`Module`, `Supplier`, `@Nullable` if nothing else uses it).
 - `build.gradle.kts`: the `withHooks` value and the `-Phooks` property, `testServerPlugins` **and its two uses** (`downloadPlugins(testServerPlugins)` in the `runServer` block and in `runPaper.folia.registerTask`) with the `DownloadPluginsSpec` import, the `if (withHooks)` of `expectedModules`, and the comments about optional integrations.
 - `build.yml`: the `hooks` matrix of **both** the smoke test and the connected-client job (without it each runs twice for nothing); in `.github/scripts/client-test.sh`, `HOOKS` and `-Phooks=$HOOKS`.
-- `CLAUDE.md` and `ServerTest` (in `src/serverTest`): sentences about optional hooks. `ArchitectureTest`: `hooks` in `GROUPS` if no package is left under `hooks/`.
+- `CLAUDE.md` and `ServerTest` (in `src/serverTest`): sentences about optional hooks. `ArchitectureTest` needs nothing: a part with no class left is allowed.
 
 ### The profile, and the database
 
