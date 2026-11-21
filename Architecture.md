@@ -20,7 +20,7 @@ core/                                knows nothing of the plugin
 | Part | What it holds | Can depend on |
 | --- | --- | --- |
 | `core/` | Reusable infrastructure: scheduling, the module lifecycle, configuration loading, messages, the database, the machinery for per-player data, YAML | itself |
-| `contracts/` | What one feature offers the others, one package each: `profile` (`ProfileLookup`, `ProfileSummary`), `menu` (`Menus`, `MenuException`). Interfaces and value types only: the implementations stay in their module or hook | `core` and itself |
+| `contracts/` | What one feature offers the others, one package each: `profile` (`ProfileLookup`, `ProfileSummary`), `menu` (`Menus`). Interfaces and value types only: the implementations stay in their module or hook | `core` and itself |
 | `modules/` | The plugin's features, one package each: `scoreboard`, `profile` | `core`, `contracts` and itself |
 | `hooks/` | Integrations with other plugins, one package each: `placeholderapi`, `zmenu` | `core`, `contracts` and itself |
 | `commands/` | `RootCommand` and one class per subcommand | `core` and `contracts` |

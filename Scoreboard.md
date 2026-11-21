@@ -19,7 +19,7 @@ scoreboard:
   - ''
 ```
 
-Title and lines are MiniMessage. Available tags: `<player>`, `<online>`, and `<papi:...>` when PlaceholderAPI is installed. At most 15 lines. `/foliate reload` applies changes to everyone online.
+Title and lines are MiniMessage. Available tags: `<player>`, `<online>`, and `<papi:...>` when PlaceholderAPI is installed. At most 15 lines. `/foliate reload` applies changes to everyone online: the boards are redrawn at once, and only rebuilt when `refresh-ticks` changed, since rebuilding one makes it flicker. A `<papi>` tag without a placeholder shows as written.
 
 ## Add a tag
 

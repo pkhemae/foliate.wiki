@@ -39,7 +39,9 @@ For a key, in order: the viewer's locale (`fr_CA`), its language (`fr`), the `de
 
 - The built-in files are copied once, on first start.
 - Adding `lang/de.yml` adds German. Deleting a file removes that language. The `default-locale` must be a language with a file in the folder, or one built into the jar: deleting the file of a built-in language brings its built-in text back, with a warning in the console.
-- A file whose name is not a locale (`backup.yml`) is ignored with a warning.
+- A file whose name is not a locale (`backup.yml`), or a folder named like a language file, is ignored with a warning.
+- Two files for one language (`fr_CA.yml` and `fr-CA.yml`): the first in name order that can be read is used, and the other is ignored with a warning.
+- A file that cannot be read is handled like a broken one, below.
 - A broken file refuses a reload and keeps the previous messages. At startup, the built-in text of its language stands in for it until it is fixed, with an error in the console; a broken file of a language that is not built in is skipped. If `default-locale` names a language with neither a usable file nor built-in text, the plugin does not start.
 
 ## Shared tags

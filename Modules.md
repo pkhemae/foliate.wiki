@@ -65,7 +65,9 @@ Modules are enabled in registration order and disabled in reverse.
 
 ## Required modules
 
-A module that returns `true` from `required()` stops the plugin when it fails to enable. The configuration and the messages are required.
+A module that returns `true` from `required()` stops the plugin when it fails to enable, or when it declines to run (below): the plugin cannot work without it, whatever the reason. The configuration and the messages are required.
+
+Each module has its own `name()`: the logs, the reload report and `/foliate info` tell them apart by it, and registering a second module with the same name fails at startup.
 
 ## Declining to run
 

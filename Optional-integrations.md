@@ -60,7 +60,7 @@ No class of the other plugin may be loaded when it is absent. Two things guarant
 
 ## Let the rest of the plugin use it
 
-Give the feature an interface in `contracts`, as `Menus` (`contracts.menu`) is for zMenu, and pass the hook where it is needed. The interface holds no code of the other plugin, so the rest of the plugin compiles and runs without it. `hook` returns `null` when the plugin is absent.
+Give the feature an interface in `contracts`, as `Menus` (`contracts.menu`) is for zMenu, and have the hook implement it. The interface holds no code of the other plugin, so the rest of the plugin compiles and runs without it. Once the modules are enabled, `modules.enabledOf(Menus.class)` gives the hook when the plugin is installed and the hook started, and nothing otherwise: that is how `FoliatePlugin` decides to add `/foliate menu`.
 
 ## On the test servers
 

@@ -18,7 +18,9 @@ storage:
     properties: {}
 ```
 
-Changes to this section apply after a restart. With `enabled: false` the plugin runs without a database and the features that need one turn themselves off.
+Changes to this section apply after a restart. With `enabled: false` the plugin runs without a database and the features that need one turn themselves off. The `mysql` section is only checked when it is used: with SQLite, what is left in it does not stop the server; with MySQL, the host, the database and the username must not be blank.
+
+SQLite runs with foreign keys on, as MySQL always does, so that the same scripts behave the same on both, and with its write-ahead log. While the server runs, the latest writes are in `data.db-wal` next to `data.db`; they are copied into `data.db` when the plugin stops. A backup taken while the server runs must copy both files, or use SQLite's own backup. The write-ahead log needs shared memory, which network filesystems such as NFS may not provide: keep the plugin folder on a local disk.
 
 `properties` passes options to the MySQL driver as they are written, for what the section has no setting of its own: SSL, a time zone, a session variable. See the [Connector/J configuration properties](https://dev.mysql.com/doc/connector-j/en/connector-j-reference-configuration-properties.html) for the list.
 
@@ -65,13 +67,22 @@ List<String> migrations = Stream.of(ProfileModule.MIGRATIONS, ShopModule.MIGRATI
 Database database = new Database(getDataPath(), () -> config.get().storage(), migrations, getSLF4JLogger());
 ```
 
-Scripts run once, in order, and are recorded in a history table by their **position** in the list: append, and never reorder or insert before a script that has shipped. Never edit one that has shipped. Keep them portable across SQLite and MySQL (`ALTER TABLE x ADD COLUMN y BIGINT NOT NULL DEFAULT 0` is), and keep each to one change: MySQL cannot roll back a script that fails halfway. The tests read the same list, so adding a script is one change.
+Scripts run once, in order, and are recorded in a history table by their **position** in the list, with their name: append, and never reorder, rename, or insert before a script that has shipped. A database whose history names another script at a position stops the start, rather than applying the rest on a schema they do not expect. Never edit one that has shipped. Keep them portable across SQLite and MySQL (`ALTER TABLE x ADD COLUMN y BIGINT NOT NULL DEFAULT 0` is), and keep each to one change: MySQL cannot roll back a script that fails halfway. The tests read the same list, so adding a script is one change.
+
+How a script is read:
+
+- Statements end with `;`. A `;` inside a quoted value, `'...'`, `"..."` or `` `...` ``, is part of the value.
+- `--` starts a comment to the end of the line, and `/* ... */` is a comment, both outside quotes.
+- A quote inside a value is escaped by doubling it (`'it''s'`), the one way SQLite and MySQL both understand. A backslash is not an escape on SQLite.
+- Triggers and stored procedures are not supported: their bodies hold semicolons of their own.
+
+**Changing a column on SQLite** means rebuilding the table: create the new one, copy the rows, drop the old one, rename the new one. With foreign keys on, dropping the old table would delete every row that refers to it. On SQLite the migrations therefore run with foreign keys off, and `PRAGMA foreign_key_check` runs before each script is committed: a script that leaves rows referring to nothing is rolled back and stops the start. MySQL refuses to drop a table that another one refers to: drop the foreign key first there.
 
 ## Several servers on one database
 
 The servers of a network can share one MySQL or MariaDB database. Two things would go wrong if nothing took care of them, and the template does:
 
-- **Servers that start together.** Each would find the migrations missing and apply them at the same time as the others. On MySQL and MariaDB the migrations run under a named lock of the database server (`GET_LOCK`, named after the database): one server applies them, the others wait, then find them applied. A server that waits more than 60 seconds gives up, and its database does not start. SQLite is a file of one server and takes no lock. The lock is one MySQL server's: on a multi-primary cluster (Galera, Group Replication) each node has its own, and some Galera versions refuse `GET_LOCK`; start the servers one after the other there. Behind ProxySQL or MaxScale the lock pins the backend connection, which is what it needs. Do not set `autoReconnect`: a reconnection in the middle of the migrations drops the lock silently.
+- **Servers that start together.** Each would find the migrations missing and apply them at the same time as the others. On MySQL and MariaDB the migrations run under a named lock of the database server (`GET_LOCK`, named after a hash of the database's name): one server applies them, the others wait, then find them applied. A server that waits more than 60 seconds gives up, and its database does not start. SQLite is a file of one server and takes no lock. The lock is one MySQL server's: on a multi-primary cluster (Galera, Group Replication) each node has its own, and some Galera versions refuse `GET_LOCK`; start the servers one after the other there. Behind ProxySQL or MaxScale the lock pins the backend connection, which is what it needs. Do not set `autoReconnect`: a reconnection in the middle of the migrations drops the lock silently.
 - **A new player saved by two servers at once.** A save updates the row, and inserts it when there was none; "upsert" syntax differs between SQLite and MySQL, so it is done in two statements. Between the two, another server can insert the same player, and the insert then fails on the key. `ProfileRepository#save` recognises that error with `SqlErrors.isDuplicateKey` and updates again, instead of losing the save. **Copy this pattern in a repository of your own**: `HomeRepository` below does.
 
 ### A player who switches server

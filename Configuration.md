@@ -65,6 +65,10 @@ if (cooldownSeconds < 0) {
 }
 ```
 
+### Refuse a value from a serializer
+
+A setting read through a ConfigLib `Serializer` of your own (`@SerializeWith`, as `StorageSettings.DriverProperties` is) refuses a value by throwing `core.config.InvalidSettingException`. Its message is shown to the administrator as it is: name the setting and what it takes, and never quote the value. Any other exception from a serializer is reported as the setting having the wrong kind of value.
+
 ### What `validate()` cannot check
 
 `validate()` runs without a server, in `PluginConfigTest` and when the plugin loads its file, so it can check numbers, text and shapes, but not what needs the server's registries: `Material.matchMaterial` or the existence of a sound or an enchantment. Check those in the module's `enable()` and `reload()` instead, and throw: a module that fails to enable stays off and says why, and a failed reload keeps the previous state (see "Reporting failures" in [Modules](Modules)).
@@ -72,6 +76,7 @@ if (cooldownSeconds < 0) {
 ## What administrators can expect
 
 - The file is only written after the new content has been read and validated, and only when it differs. An invalid file is left exactly as it was, and the previous configuration stays active.
+- An error names the setting and what it takes, such as `config.yml is invalid: storage.mysql.port must be a whole number`, or says what is wrong in the YAML and where: `config.yml is not valid YAML (a key appears twice, line 6, column 3)`. It never quotes a value, which may be a password: the messages are written by the plugin, not taken from ConfigLib or SnakeYAML, whose texts repeat the values.
 - Their values are kept; comments they add and settings the plugin does not know are removed, with a warning for each unknown setting.
 - An empty file gets the defaults.
 - On/off settings are written `true` or `false` (YAML 1.2).

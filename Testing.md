@@ -45,6 +45,10 @@ assertEquals("Blocks broken: 1", plain(player.nextComponentMessage()));
 
 MockBukkit's own schedulers cannot cancel a task, which is why timers need this fake. **A timer started by something that MockBukkit runs for real makes unrelated tests fail** with "Already mocking": it cannot cancel it when the test ends. So test a module's timers in its own test with `ManualSchedulers`, and never start the real plugin in a test of something else.
 
+`ManualSchedulers` also records which context each piece of work was given to, in order: `contextsUsed()` returns `async`, `global`, `region` or `entity`. It is how a test checks that work went to the right thread, as `RootCommandTest` does for the reload: run off the tick threads, then answered from the player's region, or the global one for the console.
+
+To check what an administrator reads in the console, give the class under test a `RecordingLogger` (`dev.foliate.testing`) instead of `NOPLogger`: `lines()` returns each message, formatted, after its level (`WARN config.yml: 'leftover' is not a setting of this plugin...`).
+
 ### Testing a command
 
 Run the command through a Brigadier dispatcher, as a player:
