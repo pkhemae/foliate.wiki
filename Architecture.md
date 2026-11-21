@@ -26,7 +26,7 @@ core/                                knows nothing of the plugin
 | `commands/` | `RootCommand` and one class per subcommand | `core` and `contracts` |
 | `FoliatePlugin`, `PluginConfig` | The composition root: they create the parts and wire them together | everything |
 
-The self-test is not a part of the plugin. It lives in its own source set, `src/selftest/java`, is compiled against the plugin and may use any of it, and never goes into the plugin jar; nothing in `src/main` can see it. See [Testing](Testing).
+The server test is not a part of the plugin. It lives in its own source set, `src/serverTest/java`, is compiled against the plugin and may use any of it, and never goes into the plugin jar; nothing in `src/main` can see it. See [Testing](Testing).
 
 ## The rules
 
@@ -40,7 +40,7 @@ A feature is therefore a package plus one line in `FoliatePlugin` and one field 
 
 ## It is enforced
 
-`ArchitectureTest` reads every mention of the plugin's packages in the source files of `src/main` (plain, wildcard and static imports, and qualified names) and fails, naming the file and the reference, when a part reaches for something it may not depend on: `core` for `contracts` or a feature, a feature for another feature. A rule that nobody checks erodes, so a change that breaks the layout does not pass the build. The self-test's source set is left out of the rule, since it tests everything.
+`ArchitectureTest` reads every mention of the plugin's packages in the source files of `src/main` (plain, wildcard and static imports, and qualified names) and fails, naming the file and the reference, when a part reaches for something it may not depend on: `core` for `contracts` or a feature, a feature for another feature. A rule that nobody checks erodes, so a change that breaks the layout does not pass the build. The server test's source set is left out of the rule, since it tests everything.
 
 ## Why this shape
 

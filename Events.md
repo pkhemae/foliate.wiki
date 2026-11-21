@@ -161,7 +161,7 @@ The test's imports, apart from JUnit and MockBukkit's `MockBukkit`, `ServerMock`
 
 ## Check it on a real server
 
-Unit tests cannot see a threading mistake. To see your handler run on Folia, start a server and break a block yourself (see [Debugging](Debugging)). To have the connected-client test in CI check something about it, give the module a check in `src/selftest` (see "Check a module for a connected player" in [Testing](Testing)).
+Unit tests cannot see a threading mistake. To see your handler run on Folia, start a server and break a block yourself (see [Debugging](Debugging)). To have the connected-client test in CI check something about it, give the module a check in `src/serverTest` (see "Check a module for a connected player" in [Testing](Testing)).
 
 ## Which event, which priority
 

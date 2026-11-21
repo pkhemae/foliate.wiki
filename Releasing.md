@@ -13,8 +13,8 @@ The release workflow (`.github/workflows/release.yml`) then:
 
 1. refuses a tag that is not a version (`v1.2.0`, `v1.2.0-rc.1`) or is not on `main`;
 2. builds the plugin as that version and runs the tests;
-3. runs the Folia smoke test, on the self-test jar: the jar it is about to release, entry for entry, plus the self-test (see [Testing](Testing#where-it-lives));
-4. publishes a GitHub release with the plugin jar from `build/libs/` attached (never the self-test jar, which stays in `build/selftest/`) and generated notes.
+3. runs the Folia smoke test, on the server test jar: the jar it is about to release, entry for entry, plus the server test (see [Testing](Testing#where-it-lives));
+4. publishes a GitHub release with the plugin jar from `build/libs/` attached (never the server test jar, which stays in `build/server-test/`) and generated notes.
 
 A tag with a suffix, such as `v1.2.0-rc.1`, is published as a pre-release.
 
@@ -30,7 +30,7 @@ What it needs from your repository: GitHub Actions enabled, and permission for t
 
 | Job | What it checks | Keep it if |
 | --- | --- | --- |
-| `build` | `./gradlew build`: compile, unit tests, the shaded jar, and the self-test jar (so a self-test that no longer compiles fails here) | always |
+| `build` | `./gradlew build`: compile, unit tests, the shaded jar, and the server test jar (so a server test that no longer compiles fails here) | always |
 | Folia smoke test | the plugin tests itself on a real Folia server, with and without the optional plugins (a `hooks` matrix) | always; drop the `hooks` matrix if you removed both hooks |
 | Folia test with a connected client | a headless Minecraft client joins: what needs a player (see [Testing](Testing)); it has a `hooks` matrix too, and a variant that types the menu command | you want it. Without a menu command only the typed variant goes; without the hooks, drop the matrix. With everything removed it only checks the language of the messages |
 | Storage on MySQL and MariaDB | the profile storage on real servers | you kept `modules/profile` and `core/storage`, and want MySQL and MariaDB checked |

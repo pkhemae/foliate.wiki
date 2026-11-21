@@ -12,7 +12,7 @@ A JDK to launch Gradle. Gradle downloads Java 25, which the plugin is compiled w
 
 compiles the plugin, runs the tests, and writes two jars to `build/libs/`. The one **without** `-plain` in its name is the one to install on a server: it contains the bundled libraries.
 
-It also writes a third jar, in `build/selftest/`, whose name ends in `-selftest`: the plugin plus its [self-test](Testing#the-smoke-test), which the smoke test installs instead of the plugin. **Never put it on a server**: it loads the spawn chunk, reloads every module and stops the server.
+It also writes a third jar, in `build/server-test/`, whose name ends in `-server-test`: the plugin plus its [server test](Testing#the-smoke-test), which the smoke test installs instead of the plugin. **Never put it on a server**: it loads the spawn chunk, reloads every module and stops the server.
 
 ## Run on a test server
 
@@ -28,7 +28,7 @@ starts a Folia server in `run/` with the plugin, PlaceholderAPI and zMenu instal
 | `./gradlew runFolia -Phooks=false` | Folia server without PlaceholderAPI and zMenu |
 | `./gradlew runServer` | Paper server |
 | `./gradlew runFolia -PacceptEula=true` | the same, accepting the EULA without editing `run/eula.txt` |
-| `./gradlew runFolia -PselfTest=true` | the [smoke test](Testing): the server gets the self-test jar instead of the plugin's, the plugin tests itself, then the server stops |
+| `./gradlew runFolia -PserverTest=true` | the [smoke test](Testing): the server gets the server test jar instead of the plugin's, the plugin tests itself, then the server stops |
 
 Always check a change on Folia, not only with `./gradlew build`: Paper and the unit tests run everything on one thread and cannot see a threading mistake.
 
@@ -63,7 +63,7 @@ dev.foliate
 └── commands/            RootCommand and one class per subcommand
 ```
 
-That is `src/main/java`, the plugin. The self-test the smoke test runs is in `src/selftest/java`, out of the plugin jar: `SelfTest` and `SelfTestPlugin` in `dev.foliate.selftest`, and one check per module in that module's package (see [Testing](Testing)).
+That is `src/main/java`, the plugin. The server test the smoke test runs is in `src/serverTest/java`, out of the plugin jar: `ServerTest` and `ServerTestPlugin` in `dev.foliate.servertest`, and one check per module in that module's package (see [Testing](Testing)).
 
 Dependencies are passed through constructors. There are no static singletons and no injection framework: `FoliatePlugin#start` is the one place that shows what depends on what. See [Architecture](Architecture) for the rules behind this layout.
 

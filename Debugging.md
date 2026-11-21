@@ -86,4 +86,4 @@ Folia bundles the [spark](https://docs.papermc.io/paper/profiling) profiler: `sp
 
 ## What the automatic tests add
 
-`./gradlew runFolia -PselfTest=true` starts the same server with the self-test jar in place of the plugin jar, lets the plugin check itself and stops: a minute, no human needed. It does not connect a player, so it cannot see what needs one; the CI job that joins with a headless client does, but only runs in CI (see [Testing](Testing)). What you can check by hand here, with a real client, is what players see and do.
+`./gradlew runFolia -PserverTest=true` starts the same server with the server test jar in place of the plugin jar, lets the plugin check itself and stops: a minute, no human needed. It does not connect a player, so it cannot see what needs one; the CI job that joins with a headless client does, but only runs in CI (see [Testing](Testing)). What you can check by hand here, with a real client, is what players see and do.

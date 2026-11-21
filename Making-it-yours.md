@@ -43,7 +43,7 @@ After the rename, in your repository:
 | File or folder | What it is |
 | --- | --- |
 | `src/main/java/…` | the plugin: `core/` (infrastructure), `contracts/` (what features offer each other), `modules/` and `hooks/` (features), `commands/`; see [Architecture](Architecture) |
-| `src/selftest/java/…` | the self-test the smoke test runs, and one check per module in that module's package; never in the plugin jar, see [Testing](Testing) |
+| `src/serverTest/java/…` | the server test the smoke test runs, and one check per module in that module's package; never in the plugin jar, see [Testing](Testing) |
 | `src/main/resources/` | `lang/` (the messages), `inventories/` (the example menu), `migrations/` (SQL scripts) |
 | `src/test/` | unit tests, the reference `config.yml`, and `dev.foliate.testing`, the test helpers |
 | `build.gradle.kts` | the build, the `plugin.yml` (generated from it: name, permissions, soft dependencies), the test-server tasks, `expectedModules` |
@@ -57,7 +57,7 @@ After the rename, in your repository:
 
 ## Remove a feature
 
-A feature is its package, the tests of that package, its line in `FoliatePlugin`, its check in `src/selftest` with its line in `SelfTestPlugin`, and what refers to it. The layering makes the first three easy (`ArchitectureTest` checks nothing in `src/main` depends on a feature but the plugin class). The self-test is outside that rule and does depend on features, but a check left behind does not compile, so `./gradlew build` fails in `compileSelftestJava` and names it. **What refers to it is spread over many files**, and nothing tells you when one is left: `-Werror` catches dead code that does not compile, not a stale line in `config-reference.yml` or a CI job for a class that is gone.
+A feature is its package, the tests of that package, its line in `FoliatePlugin`, its check in `src/serverTest` with its line in `ServerTestPlugin`, and what refers to it. The layering makes the first three easy (`ArchitectureTest` checks nothing in `src/main` depends on a feature but the plugin class). The server test is outside that rule and does depend on features, but a check left behind does not compile, so `./gradlew build` fails in `compileServerTestJava` and names it. **What refers to it is spread over many files**, and nothing tells you when one is left: `-Werror` catches dead code that does not compile, not a stale line in `config-reference.yml` or a CI job for a class that is gone.
 
 So each feature below is a checklist, in four parts, followed by the same last step for all: **build, smoke-test, and grep**. `expectedModules` in `build.gradle.kts` is the list of modules the smoke test insists on finding enabled: a removed module left in it makes the smoke test fail, which is the reminder.
 
@@ -65,11 +65,11 @@ Remove them one at a time, and run `./gradlew build` after each. The quickest ch
 
 ### The scoreboard
 
-**Delete**: `modules/scoreboard/`, `src/test/java/…/modules/scoreboard/` and `src/selftest/java/…/modules/scoreboard/` (`ScoreboardCheck`).
+**Delete**: `modules/scoreboard/`, `src/test/java/…/modules/scoreboard/` and `src/serverTest/java/…/modules/scoreboard/` (`ScoreboardCheck`).
 
 **Edit**
 - `FoliatePlugin`: the import and the `modules.register(new ScoreboardModule(...))` line.
-- `SelfTestPlugin` (in `src/selftest`): the `ScoreboardCheck` and `ScoreboardModule` imports and the `enabledOf(ScoreboardModule.class)` line in `checks`.
+- `ServerTestPlugin` (in `src/serverTest`): the `ScoreboardCheck` and `ScoreboardModule` imports and the `enabledOf(ScoreboardModule.class)` line in `checks`.
 - `PluginConfig`: the `scoreboard` field, its comment, its getter, the import and the call in `validate()`.
 - `PluginConfigTest`: the `scoreboard:` cases and the assertions on `scoreboard()`.
 - `src/test/resources/config-reference.yml`: the `scoreboard:` section (see [Configuration](Configuration)).
@@ -103,7 +103,7 @@ Remove them one at a time, and run `./gradlew build` after each. The quickest ch
 - `commands/Permissions`: `COMMAND_MENU`; `build.gradle.kts`: the `foliate.command.menu` permission. `lang/en.yml` and `lang/fr.yml`: the `menu:` messages.
 - `RootCommandTest`: the `opened` list, the `MenuCommand` line, the `menu…` tests including `menuSubcommandDoesNotExistWithoutAMenuPlugin` (it passes without a menu command, for no reason), and the `withoutMenus` dispatcher with the tests that use it (`playerWithoutAnyPermissionCannotSeeTheCommand`; `playerWithOnlyTheMenuPermissionCannotUseAdministrationSubcommands` relied on the menu permission being the only one everyone has). `commandIsHiddenWhenItsOnlySubcommandIsUnavailable` uses `MenuCommand` to test `isAvailableTo`: rewrite it with an anonymous `Subcommand` that overrides `isAvailableTo` (the `stub(...)` helper cannot). `PluginYmlTest`: the line about `COMMAND_MENU`.
 - `build.gradle.kts`: `compileOnly(libs.zmenu.api)`, `testImplementation(libs.zmenu.api)`, its repository (`repo.groupez.dev`), `"zMenu"` in `softDepend`, the `modrinth("zmenu", ...)` line of `testServerPlugins`, `"zmenu"` in `expectedModules`. `gradle/libs.versions.toml`: the version and the library. `renovate.json`: `fr.maxlego08.menu:zmenu-api`.
-- `SelfTest` (in `src/selftest`): `menuOpens` and its call, the `Menus` import, and **everything about the typed command**, which exists to type the menu command: `commandIsTyped`, `typedCommand`, `typedByPlayers`, the `Typed` record, the command listener, `TYPED_PROPERTY`, the `typedBefore` variable in `visit`, the imports that become unused (`CopyOnWriteArrayList`, `InventoryType`, `PlayerCommandPreprocessEvent`: the compiler does not flag unused imports) and the sentence about the menu in the class Javadoc. In `build.gradle.kts`, `clientTyped` and its `jvmArgs`.
+- `ServerTest` (in `src/serverTest`): `menuOpens` and its call, the `Menus` import, and **everything about the typed command**, which exists to type the menu command: `commandIsTyped`, `typedCommand`, `typedByPlayers`, the `Typed` record, the command listener, `TYPED_PROPERTY`, the `typedBefore` variable in `visit`, the imports that become unused (`CopyOnWriteArrayList`, `InventoryType`, `PlayerCommandPreprocessEvent`: the compiler does not flag unused imports) and the sentence about the menu in the class Javadoc. In `build.gradle.kts`, `clientTyped` and its `jvmArgs`.
 - `contracts/profile/ProfileLookup`: its Javadoc mentions `Menus`.
 
 **CI**: the **typed variant of the connected-client job**, which can only fail without a menu command. The other variants stay, and **this is the part nothing local can check**, so read it once when you are done:
@@ -118,19 +118,19 @@ Remove them one at a time, and run `./gradlew build` after each. The quickest ch
 - `FoliatePlugin`: the generic `hook(...)` helper and the imports it needed (`Module`, `Supplier`, `@Nullable` if nothing else uses it).
 - `build.gradle.kts`: the `withHooks` value and the `-Phooks` property, `testServerPlugins` **and its two uses** (`downloadPlugins(testServerPlugins)` in the `runServer` block and in `runPaper.folia.registerTask`) with the `DownloadPluginsSpec` import, the `if (withHooks)` of `expectedModules`, and the comments about optional integrations.
 - `build.yml`: the `hooks` matrix of **both** the smoke test and the connected-client job (without it each runs twice for nothing); in `.github/scripts/client-test.sh`, `HOOKS` and `-Phooks=$HOOKS`.
-- `CLAUDE.md` and `SelfTest` (in `src/selftest`): sentences about optional hooks. `ArchitectureTest`: `hooks` in `GROUPS` if no package is left under `hooks/`.
+- `CLAUDE.md` and `ServerTest` (in `src/serverTest`): sentences about optional hooks. `ArchitectureTest`: `hooks` in `GROUPS` if no package is left under `hooks/`.
 
 ### The profile, and the database
 
 The profile example needs the database; the database alone has no user in the template. Remove them together, or keep both.
 
-**Delete**: `modules/profile/`, `contracts/profile/`, `commands/ProfileCommand.java`, `src/main/resources/migrations/`, the profile's check `src/selftest/java/…/modules/profile/` (`ProfileCheck`), and the tests of the profile (`ProfileModuleTest`, `ProfileRepositoryTest`, `ProfileStorageOnMysqlTest`, …). `core/player/` (`PlayerStore`) is the machinery the profile uses: keep it, with its test, `src/selftest/java/…/core/player/PlayerStoreChecks.java` (its test uses it) and `src/test/resources/migrations/001_create_visits.sql`, if you will keep data per player of your own; delete all four with the profile otherwise. For the database: `core/storage/`, its tests and `src/test/resources/migrations/`.
+**Delete**: `modules/profile/`, `contracts/profile/`, `commands/ProfileCommand.java`, `src/main/resources/migrations/`, the profile's check `src/serverTest/java/…/modules/profile/` (`ProfileCheck`), and the tests of the profile (`ProfileModuleTest`, `ProfileRepositoryTest`, `ProfileStorageOnMysqlTest`, …). `core/player/` (`PlayerStore`) is the machinery the profile uses: keep it, with its test, `src/serverTest/java/…/core/player/PlayerStoreChecks.java` (its test uses it) and `src/test/resources/migrations/001_create_visits.sql`, if you will keep data per player of your own; delete all four with the profile otherwise. For the database: `core/storage/`, its tests and `src/test/resources/migrations/`.
 
 **Edit**
 - `FoliatePlugin`: the imports; the `Database` lines and `modules.register(database)`; the `profiles` lines; the `if (modules.enabledNames().contains(profiles.name()))` block that adds `ProfileCommand`; for the database, the `database` component of the `Parts` record and the `database` argument of `new Parts(...)`.
 - `commands/Permissions`: `COMMAND_PROFILE` and `COMMAND_PROFILE_OTHERS`; `build.gradle.kts`: their two permissions. `lang/en.yml` and `lang/fr.yml`: `command.profile` and `profile:`.
-- `SelfTestPlugin` (in `src/selftest`): the `ProfileCheck` and `ProfileModule` imports and the `enabledOf(ProfileModule.class)` line in `checks`; for the database, `parts.database()` in `started`.
-- `SelfTest` (in `src/selftest`): `profileCommandRuns` and its call, `profilesEnabled`, the `ProfileModule` import, `"foliate profile"` in `commandsAreRegistered`; for the database, the `Database` constructor parameter, field and import, and `databaseAnswers` and its call.
+- `ServerTestPlugin` (in `src/serverTest`): the `ProfileCheck` and `ProfileModule` imports and the `enabledOf(ProfileModule.class)` line in `checks`; for the database, `parts.database()` in `started`.
+- `ServerTest` (in `src/serverTest`): `profileCommandRuns` and its call, `profilesEnabled`, the `ProfileModule` import, `"foliate profile"` in `commandsAreRegistered`; for the database, the `Database` constructor parameter, field and import, and `databaseAnswers` and its call.
 - `RootCommandTest`: the `ProfileSummary` import, the `profiles` field, the `ProfileCommand` line and the `profile…` tests, and `COMMAND_PROFILE_OTHERS` in `administrationPermissionsAreForOperatorsOnly`.
 - `PluginConfig`: the `storage` field, its comment, getter, import and `validate()` call. `PluginConfigTest`: the `storage:` cases and assertions (`settingsLeftEmptyKeepTheirDefault` loops over the empty settings of all sections: it is left with the ones you kept). `config-reference.yml`: the `storage:` section.
 - `build.gradle.kts`: `"storage"` and `"profiles"` in `expectedModules`; for the database, `implementation(libs.hikaricp)`, `testRuntimeOnly(libs.sqlite.jdbc)`, `testRuntimeOnly(libs.mysql.connector)` and the `mysql…` inputs of the test task. `gradle/libs.versions.toml`: `hikaricp`, `sqlite-jdbc`, `mysql-connector`. `renovate.json`: the `sqlite-jdbc` rule (the whole rule: it has no other package).
@@ -138,7 +138,7 @@ The profile example needs the database; the database alone has no user in the te
 - **If you kept the scoreboard**: `ScoreboardSettings` and `config-reference.yml` mention `<papi:foliate_joins>`, the placeholder `ProfileModule` registers: change the example.
 - **If PlaceholderAPI is gone**, nothing else uses the placeholder registry: delete `core/placeholder/` and its test, the `placeholders` variable and the line `placeholders.register("version", ...)` in `FoliatePlugin`, and `Clock` (the import and the argument) if nothing else needs it.
 
-**CI**: the **Storage on MySQL and MariaDB** job (`database-test`), and in `build.yml` the comment of the connected-client job that mentions a saved profile. In that job the checks of the profile go with `ProfileCheck` and its line in `SelfTestPlugin` (above); what is left of it checks the language of the messages.
+**CI**: the **Storage on MySQL and MariaDB** job (`database-test`), and in `build.yml` the comment of the connected-client job that mentions a saved profile. In that job the checks of the profile go with `ProfileCheck` and its line in `ServerTestPlugin` (above); what is left of it checks the language of the messages.
 
 **Docs**: README (features, status), changelog, [Releasing](Releasing) (the "Outbound connections" statement becomes "connects to nothing"), wiki page [Storage and player data](Storage-and-player-data) and the profile command in [Commands](Commands).
 
@@ -150,7 +150,7 @@ Build, run the smoke test, and look for words you may have missed:
 
 ```bash
 ./gradlew build
-./gradlew runFolia -PselfTest=true -PacceptEula=true
+./gradlew runFolia -PserverTest=true -PacceptEula=true
 git grep -n -i -E "scoreboard|fastboard|papi|placeholderapi|PlaceholderRegistry|zmenu|menu|profile|storage|database|hook|integration|softdepend|hikari|sqlite|mysql|mariadb"
 ```
 
@@ -184,4 +184,4 @@ Find the hand-written ones with `git grep -n '26\.2'`.
 
 `apiVersion` in `plugin.yml`, the test server and the version the client test downloads all follow `minecraft` by themselves.
 
-Check it with `./gradlew build`, then `./gradlew runFolia -PselfTest=true`. **Expect a few breaks.** When this was tried on 26.3, two things failed: the test helper `CommandSource` (which implements Paper's `CommandSourceStack`) needed three new methods the compiler listed, and `MessageServiceTest#playerWhoseLanguageCannotBeReadIsReported` failed because MockBukkit's handling of a player's locale had changed. Both are in the tests, not in the plugin, and the failure says what to change. Soft dependencies (PlaceholderAPI, zMenu) may need a newer version too.
+Check it with `./gradlew build`, then `./gradlew runFolia -PserverTest=true`. **Expect a few breaks.** When this was tried on 26.3, two things failed: the test helper `CommandSource` (which implements Paper's `CommandSourceStack`) needed three new methods the compiler listed, and `MessageServiceTest#playerWhoseLanguageCannotBeReadIsReported` failed because MockBukkit's handling of a player's locale had changed. Both are in the tests, not in the plugin, and the failure says what to change. Soft dependencies (PlaceholderAPI, zMenu) may need a newer version too.
