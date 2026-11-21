@@ -133,7 +133,7 @@ Any data attached to a player needs the same machinery on Folia, and `core.playe
 2. **Read from the cache only.** Events, commands and placeholders read an immutable value from a concurrent map, and never block.
 3. **Write behind, in order.** A change replaces the cached value at once and is saved on a storage thread. Every read and write for one player is queued behind the previous one, so a late save can never overwrite a newer one.
 4. **Write the latest value only.** A save takes the value as it is when it starts on a storage thread: changes made while it waits join it instead of queuing saves of their own. A thousand changes in a row are one write, and a login waits for that one at most. A read queued behind a waiting save may therefore see a change made after the read was queued, never an older one.
-5. **Retry what failed.** A save that fails for a reason known to pass (the database is unreachable, busy, locked, out of space or too slow; `SqlErrors.mayPass` decides) keeps the player's latest value and is tried again: after 250 ms, then twice as long each time, at most 10 seconds apart, until it succeeds. It takes the changes made until the retry starts, and the player's later reads and saves wait behind it, so nothing overtakes it. Any other error is tried 3 more times, then logged with its stack trace and given up: a save that can never succeed (a broken constraint) must not hold the player's queue, and their logins, forever.
+5. **Retry what failed.** A save that fails for a reason known to pass (the database is unreachable, busy, locked, out of space or too slow; `SqlErrors.mayPass` decides) keeps the player's latest value and is tried again: after 250 ms, then twice as long each time, at most 10 seconds apart, until it succeeds. It takes the changes made until the retry starts, and the player's later reads and saves wait behind it, so nothing overtakes it. Any other database error is tried 3 more times, then logged with its stack trace and given up: a save that can never succeed (a broken constraint) must not hold the player's queue, and their logins, forever. An error that is not the database's, such as a bug in the repository, is given up at once.
 6. **Never invent data.** When the stored value is not known yet, wait for it: saving a fresh one would erase the real one.
 7. **Flush on shutdown.** The last saves are queued like the others, then waited for, 15 seconds at most, before the database closes. What is left then gets the database's own grace period; a save waiting for a retry tries once more at once. The players whose value could not be saved are reported in one warning once every save has ended: how many, and the first ten ids.
 
@@ -142,6 +142,19 @@ An outage does not flood the console: one line when the first player's saves sta
 A player who reconnects at once can log in again before the quit of their previous session is saved, so that the new login reads the older value. The store keeps each player's last quit for five minutes, and such a login starts from what that quit saved instead.
 
 Players already online when a store starts (the plugin enabled by Paper's `/reload` or a plugin manager) are loaded at once, as for a join: their session counts from then.
+
+`PlayerStore` is the only public class of `core.player` that a store of yours deals with, with the three interfaces below. It keeps the API (`find`, `update`, `enable`, `disable`), the events, and the flows of a session, and it keeps rules 1, 2 and 6. The others live in package-private classes next to it, which share its one lock rather than having locks of their own:
+
+| Class | What it keeps |
+| --- | --- |
+| `SaveQueue` | the database side: reads and saves in each player's queue, the coalescing of waiting saves, the retries, the shutdown's flush and its loss report (rules 3, 4, 5 and 7) |
+| `PlayerQueues` | the chain of each player's operations, one behind the other (rule 3) |
+| `PendingSave` | a waiting save, whose value can change until it starts (rule 4) |
+| `Retries` | when to try again and how long to wait: the backoff, the 3 tries for an uncertain error, `SqlErrors.mayPass` |
+| `OutageLog` | the two lines of an outage, at its start and at its end |
+| `SessionTracker` | the values loaded at pre-login and their five minutes, the recent quits for overlapping logins, the late joins |
+
+The `PlayerStore` Javadoc lists the seven rules, each with a link to the class that keeps it.
 
 Read a profile from anywhere, on any thread:
 
