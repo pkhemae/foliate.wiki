@@ -6,7 +6,7 @@ There are several kinds of test, because none can do the others' job:
 | --- | --- | --- | --- |
 | [Unit tests](#unit-tests) | on your machine, one thread, a fake server (MockBukkit) | logic: configuration, messages, commands, modules | threading, a real server |
 | [The smoke test](#the-smoke-test) | a real Folia server, no player | the right thread for each context, the plugin starting, commands registered, no error logged | anything that needs a player |
-| [A connected client](#with-a-connected-client) | CI only: a real, headless Minecraft client joins a real server | join, quit, rejoin, language, a typed command, what each module did for the player | what the screen shows, clicks in a menu |
+| [A connected client](#with-a-connected-client) | CI only: a real, headless Minecraft client joins a real server | join, quit, rejoin, a typed command, what each module did for the player | what the screen shows, clicks in a menu |
 | [MySQL and MariaDB](#on-mysql-and-mariadb) | CI only | the profile storage on real database servers | the whole plugin on them |
 
 By hand, [Debugging](Debugging) covers the rest.
@@ -59,11 +59,9 @@ void setUp() throws Exception {
     server = MockBukkit.mock();
     plugin = MockBukkit.createMockPlugin();
     PluginYml.registerPermissions(server); // the permissions and defaults of your plugin.yml
-    ConfigService<PluginConfig> config = PluginConfig.service(directory, NOPLogger.NOP_LOGGER);
-    config.enable();
-    MessageService messages = new MessageService(directory, List.of("en", "fr"),
-            getClass().getClassLoader()::getResourceAsStream, () -> config.get().defaultLocale(), NOPLogger.NOP_LOGGER);
-    messages.enable(); // without it a message is shown as its key
+    MessageService messages = new MessageService(
+            directory, getClass().getClassLoader()::getResourceAsStream, NOPLogger.NOP_LOGGER);
+    messages.enable(); // without it a message is shown as its key; it copies messages.yml into directory
     dispatcher = TestCommands.dispatcher(new PingCommand(messages)); // /foliate, with this subcommand only
 }
 
@@ -87,16 +85,6 @@ void pingAnswersToWhoMayUseIt() throws Exception {
 
 The test sits next to its subcommand, in the same package: `ProfileCommandTest` (in `modules/profile`) has more than a dozen of these, `AdministrationCommandsTest` covers `info` and `reload`, and `core.command.RootCommandTest` covers how the command is assembled.
 
-### Testing a message in another language
-
-A `PlayerMock` always gets the default language: `setLocale` does not reach what `MessageService` reads. Render for a locale directly:
-
-```java
-assertEquals("Bonjour Alex", plain(messages.render(Locale.FRENCH, "greeting", Placeholder.unparsed("player", "Alex"))));
-```
-
-`BundledLanguagesTest` fails when the built-in `fr.yml` does not define the same messages as `en.yml`: add every message to both, or remove French (see "A language" in [Making it yours](Making-it-yours)). `MessageKeysTest` fails when the code sends a literal key that `en.yml` lacks.
-
 ### When a test fails after you added something
 
 | You added | Test that fails | Do |
@@ -104,8 +92,7 @@ assertEquals("Bonjour Alex", plain(messages.render(Locale.FRENCH, "greeting", Pl
 | a setting, or changed a default | `PluginConfigTest#freshInstallWritesTheReferenceFile` | update `src/test/resources/config-reference.yml` ([Configuration](Configuration)) |
 | a migration | tests that build the database | append the script to `ProfileModule.MIGRATIONS` (or your module's list): the tests read it |
 | a permission | `PluginYmlTest#theCodeAndThePluginYmlNameTheSamePermissions` | a `PERMISSION` constant next to the subcommand **and** the node in `build.gradle.kts` |
-| a message | `BundledLanguagesTest` | add it to every language |
-| a `messages.send(..., "key")` | `MessageKeysTest` | add the key to `en.yml`, or fix its spelling |
+| a `messages.send(..., "key")` | `MessageKeysTest` | add the key to `src/main/resources/messages.yml`, or fix its spelling |
 | a class in a new package | `ArchitectureTest` | add `package-info.java` with `@NullMarked` (it checks that too); keep to the layering ([Architecture](Architecture)) |
 | code that can give or take `null` | the compilation, `[NullAway]` | every package is `@NullMarked`: mark what may be null with `@Nullable` (from `org.jspecify.annotations`), or make sure it is not. NullAway checks the plugin and the server test; unit tests are left out |
 | anything | the compilation, a `[CheckName]` warning | Error Prone found a likely bug (an ignored future, a comparison by identity...): fix it, or assign a future nobody needs to `_` |
@@ -139,7 +126,7 @@ The server test is not in the plugin. It is a Gradle source set of its own, `src
 | `servertest/ServerTestPlugin` | extends `FoliatePlugin`. The plugin calls `started(Parts)` at the end of `onEnable` and `failedToStart(String)` when it gives up; both do nothing in the plugin. Here the first starts the server test, the second logs the failure and stops the server, so the run fails at once instead of waiting for its timeout |
 | `servertest/ServerTest` | the steps, run on the real server |
 | `servertest/PlayerCheck` | what a module's check implements, for [a connected client](#with-a-connected-client) |
-| `MessageCheck`, `ProfileCheck`, `ScoreboardCheck` | one check per module, each in the package of the module it checks (`core/message`, `modules/profile`, `modules/scoreboard`) |
+| `ProfileCheck`, `ScoreboardCheck` | one check per module, each in the package of the module it checks (`modules/profile`, `modules/scoreboard`) |
 | `core/scheduler/SchedulerChecks` | what the server test asks of `FoliaSchedulers` beyond its interface (whether a timer is still kept), from the scheduler's package |
 | `core/player/PlayerStoreChecks` | what the check of any module that keeps a `PlayerStore` shares: a store is a part of a module and has no check of its own |
 
@@ -169,10 +156,9 @@ On its own it connects no player. That is the next section.
 
 ## With a connected client
 
-CI also runs `.github/scripts/client-test.sh`. It starts the test server with `-PserverTest=true -PclientTest=true`, which puts the server in offline mode and makes the server test wait for a player, then joins with the real Minecraft client, run headlessly by [HeadlessMC](https://github.com/headlesshq/headlessmc) with an offline account (HeadlessMC only allows one in CI, and `-PclientTest` refuses to run outside it). There are two visits, as the same player: a client set to English, then one set to French (`-PclientLanguages`). For each, the server test checks that:
+CI also runs `.github/scripts/client-test.sh`. It starts the test server with `-PserverTest=true -PclientTest=true`, which puts the server in offline mode and makes the server test wait for a player, then joins with the real Minecraft client, run headlessly by [HeadlessMC](https://github.com/headlesshq/headlessmc) with an offline account (HeadlessMC only allows one in CI, and `-PclientTest` refuses to run outside it). There are two visits, as the same player (`VISITS` in the script, `-PclientVisits` for Gradle): a player who joins, then the same one coming back. For each, the server test checks that:
 
-- the client reports the language it was set to;
-- every module that has a check did its part for the player: the scoreboard has a board, the profile is loaded, saved and counted again on the return, the messages are in the player's language (a player must not be served the default language's text when their own has one);
+- every module that has a check did its part for the player: the scoreboard has a board, the profile is loaded, saved and counted again on the return;
 - the example menu opens, when zMenu is installed;
 - the client is still connected a few seconds later;
 - after the player is kicked, no module kept anything of them.

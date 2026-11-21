@@ -135,7 +135,7 @@ The profile example needs the database; the database alone has no user in the te
 - **If you kept the scoreboard**: `ScoreboardSettings` and `config-reference.yml` mention `<papi:foliate_joins>`, the placeholder `ProfileModule` registers: change the example.
 - **If PlaceholderAPI is gone**, nothing else uses the placeholder registry: delete `core/placeholder/` and its test, the `placeholders` variable and the line `placeholders.register("version", ...)` in `FoliatePlugin`, and `Clock` (the import and the argument) if nothing else needs it.
 
-**CI**: the **Storage on MySQL and MariaDB** job (`database-test`). In the connected-client job the checks of the profile go with `ProfileCheck` and its line in `ServerTestPlugin` (above); what is left of it checks the language of the messages.
+**CI**: the **Storage on MySQL and MariaDB** job (`database-test`). In the connected-client job the checks of the profile go with `ProfileCheck` and its line in `ServerTestPlugin` (above); what is left of it runs the checks of the modules you kept, and checks that a player can join, stay connected and come back.
 
 **Docs**: README (features, status), changelog, [Releasing](Releasing) (the "Outbound connections" statement becomes "connects to nothing"), wiki page [Storage and player data](Storage-and-player-data) and the profile command in [Commands](Commands).
 
@@ -157,7 +157,7 @@ What the grep shows should be what you kept on purpose. Expect, and ignore: `enf
 
 ### What CI looks like when you are done
 
-For the smallest plugin: `build`, the smoke test (no `hooks` matrix any more), and the connected-client job (no `hooks` matrix and no typed variant; what is left of it checks the language of the messages, so delete it too if a ten-minute job is more than you want). `release.yml` needs no change. Read [Releasing](Releasing) for what each job does.
+For the smallest plugin: `build`, the smoke test (no `hooks` matrix any more), and the connected-client job (no `hooks` matrix and no typed variant; what is left of it checks that a player can join, stay connected and come back, so delete it too if a ten-minute job is more than you want). `release.yml` needs no change. Read [Releasing](Releasing) for what each job does.
 
 ## Target another Minecraft version
 
