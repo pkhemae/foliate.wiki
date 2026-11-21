@@ -4,15 +4,33 @@ Foliate works with [PlaceholderAPI](https://github.com/PlaceholderAPI/Placeholde
 
 ## Expose a value
 
-Register it in the `PlaceholderRegistry`, which does not depend on any placeholder plugin:
+Register it in the `PlaceholderRegistry`, which does not depend on any placeholder plugin. `FoliatePlugin` creates one registry, with a `Logger`, and gives it to the modules that need it. A module registers in `enable()`, keeps what `register` returns, and calls its `unregister()` in `disable()`, as `ProfileModule` does:
 
 ```java
-placeholders.register("joins", player -> player == null
-        ? null
-        : profiles.find(player.getUniqueId()).map(profile -> String.valueOf(profile.joins())).orElse(null));
+private volatile PlaceholderRegistry.@Nullable Registration joinsPlaceholder;
+
+@Override
+public void enable() {
+    joinsPlaceholder = placeholders.register("joins", player -> player == null
+            ? null
+            : find(player.getUniqueId()).map(profile -> String.valueOf(profile.joins())).orElse(null));
+}
+
+@Override
+public void disable() {
+    PlaceholderRegistry.Registration joins = joinsPlaceholder;
+    if (joins != null) {
+        joins.unregister();
+        joinsPlaceholder = null;
+    }
+}
 ```
 
 With PlaceholderAPI installed it becomes `%foliate_joins%`. Returning `null` means "no value".
+
+- Names are case-insensitive, and each can be registered once: `register` throws `IllegalArgumentException` for a name already taken, rather than let two parts of the plugin replace each other's value.
+- `unregister()` removes this registration and no other: calling it twice does nothing, and it leaves alone a placeholder that another module registered later under the same name.
+- A value function that throws gives no value. The failure is logged once, with its stack trace, and again only after the placeholder has worked in between; it never reaches PlaceholderAPI, which would print it at every request.
 
 A placeholder can be requested from any thread, including a region that does not own the player. Its function must only read thread-safe state, such as a concurrent cache, and must never touch the world or do I/O.
 
