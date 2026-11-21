@@ -20,7 +20,7 @@ The second, `publish`, is the only one that can write to the repository. It runs
 
 A tag with a suffix, such as `v1.2.0-rc.1`, is published as a pre-release. If a release already exists for the tag (an earlier attempt, or one drafted by hand), its files are replaced. "Re-run failed jobs" on a failed `publish` reuses the jar `build` made, which is kept 7 days; after that, "Re-run all jobs" builds it again.
 
-Before tagging, move the entries under "Unreleased" in `CHANGELOG.md` to a section for the new version. `gradle.properties` keeps the next snapshot version: bump it after a release.
+Before tagging, move the entries under "Unreleased" in `CHANGELOG.md` to a section for the new version, and add the database snapshot of the version, at the commit you tag: `src/test/resources/upgrade/README.md` gives the steps (write it with `UpgradeSnapshotWriter`, dump it with `sqlite3`, add its expected rows to `DatabaseUpgradeTest`), and [Storage and player data](Storage-and-player-data#databases-of-earlier-versions) says why. `gradle.properties` keeps the next snapshot version: bump it after a release.
 
 What it needs from your repository: GitHub Actions enabled, and permission for the workflow to write to the repository's contents (the `publish` job declares `contents: write` itself, which an organisation policy can restrict).
 

@@ -57,20 +57,20 @@ These are the plugin's own threads rather than the server's async scheduler for 
 
 ## Change the schema
 
-Each module keeps its scripts in a folder of its own, `src/main/resources/migrations/<module>/`, and lists them in the order they apply. Add a script to that folder and append it to the list. The database itself knows no table: each module that needs one declares its scripts, as `ProfileModule.MIGRATIONS` does, and `FoliatePlugin` gives `Database` all of them.
+Each module keeps its scripts in a folder of its own, `src/main/resources/migrations/<module>/`, and lists them in the order they apply. Add a script to that folder and append it to the list. The database itself knows no table: each module that needs one declares its scripts, as `ProfileModule.MIGRATIONS` does, and `FoliatePlugin.MIGRATIONS` gathers them for `Database`.
 
 ```java
 // ProfileModule
 public static final List<String> MIGRATIONS = List.of("profile/001_create_profiles.sql", "profile/002_add_balance.sql");
 ```
 
-With two modules that own tables, `FoliatePlugin` joins their lists, in any order:
+With two modules that own tables, `FoliatePlugin.MIGRATIONS` joins their lists, in any order. It is a constant so that the upgrade test (below) migrates with exactly what the plugin runs:
 
 ```java
-List<String> migrations = Stream.of(ProfileModule.MIGRATIONS, ShopModule.MIGRATIONS)
+// FoliatePlugin
+public static final List<String> MIGRATIONS = Stream.of(ProfileModule.MIGRATIONS, ShopModule.MIGRATIONS)
         .flatMap(List::stream)
         .toList();
-Database database = new Database(getDataPath(), () -> config.get().storage(), migrations, getSLF4JLogger());
 ```
 
 Scripts run once and are recorded **by name** in a history table (`foliate_migrations`): only the scripts missing from it run, each module's in the order of its list. What one module adds never moves another one's scripts. The order of the modules does not matter, since a module never uses another one's tables.
@@ -90,6 +90,21 @@ How a script is read:
 - Triggers and stored procedures are not supported: their bodies hold semicolons of their own.
 
 **Changing a column on SQLite** means rebuilding the table: create the new one, copy the rows, drop the old one, rename the new one. With foreign keys on, dropping the old table would delete every row that refers to it. On SQLite the migrations therefore run with foreign keys off, and `PRAGMA foreign_key_check` runs before each script is committed: a script that leaves rows referring to nothing is rolled back and stops the start. MySQL refuses to drop a table that another one refers to: drop the foreign key first there.
+
+### Databases of earlier versions
+
+Every other test starts from an empty database. `DatabaseUpgradeTest` (in the tests of the profile module) starts from the databases that earlier versions left, so that a release cannot break the servers that update to it. Each one is a snapshot, frozen under `src/test/resources/upgrade/<version>/dump.sql`: the output of `sqlite3 data.db .dump`, kept as it is. For each snapshot the test loads the dump into a fresh database, starts `Database` on it with `FoliatePlugin.MIGRATIONS`, and checks that:
+
+- it starts;
+- the history holds every migration of this version, and no script that this version neither lists nor retires (a renamed script looks like that);
+- the rows of the snapshot come back through the real repository, and a save still works, for a known player and a new one;
+- the upgraded database has the columns and indexes of a new one, compared on what the database reports: a migration edited after it shipped fails here.
+
+It runs on SQLite in every build, and on MySQL and MariaDB in the CI job "Storage on ..." (see [Testing](Testing#on-mysql-and-mariadb)). `everySnapshotIsChecked` fails when a folder has no expected rows in `DatabaseUpgradeTest.SNAPSHOTS`, or an entry has no folder.
+
+`src/test/resources/upgrade/README.md` is the procedure: one snapshot per release, written by `UpgradeSnapshotWriter` with rows saved through the plugin's own code, dumped with `sqlite3`, and never edited afterwards. When the test fails on a snapshot, fix the plugin or add a migration: do not change the snapshot.
+
+**Removing a module that had tables**: the old databases keep its history and its tables, and the plugin only warns about the scripts it no longer lists. Add its scripts to `DatabaseUpgradeTest.RETIRED`, remove its rows from `UpgradeSnapshotWriter` and from `SNAPSHOTS`, and leave the snapshots as they are.
 
 ## Several servers on one database
 

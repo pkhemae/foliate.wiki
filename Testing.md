@@ -90,7 +90,8 @@ The test sits next to its subcommand, in the same package: `ProfileCommandTest` 
 | You added | Test that fails | Do |
 | --- | --- | --- |
 | a setting, or changed a default | `PluginConfigTest#freshInstallWritesTheReferenceFile` | update `src/test/resources/config-reference.yml` ([Configuration](Configuration)) |
-| a migration | tests that build the database | append the script to `ProfileModule.MIGRATIONS` (or your module's list): the tests read it |
+| a migration | tests that build the database | append the script to `ProfileModule.MIGRATIONS` (or your module's list, gathered in `FoliatePlugin.MIGRATIONS`): the tests read it |
+| an edit to a migration that shipped, or a renamed one | `DatabaseUpgradeTest` | put the old script back and append a new one ([Storage and player data](Storage-and-player-data#databases-of-earlier-versions)) |
 | a permission | `PluginYmlTest#theCodeAndThePluginYmlNameTheSamePermissions` | a `PERMISSION` constant next to the subcommand **and** the node in `build.gradle.kts` |
 | a `messages.send(..., "key")` | `MessageKeysTest` | add the key to `src/main/resources/messages.yml`, or fix its spelling |
 | a class in a new package | `ArchitectureTest` | add `package-info.java` with `@NullMarked` (it checks that too); keep to the layering ([Architecture](Architecture)) |
@@ -194,7 +195,7 @@ One variant (hooks on, `typed` true) runs a **Fabric** client with the mod [hmc-
 
 ## On MySQL and MariaDB
 
-`ProfileStorageOnMysqlTest` runs the profile storage through the plugin's own `Database` and migrations against a real server. It runs only when `FOLIATE_TEST_MYSQL_PORT` is set (so `./gradlew build` skips it), against the database `foliate_test` whose plugin tables it drops: point it at a throwaway one. CI starts MySQL 8.4 and MariaDB 11.4 and fails if a test was skipped.
+`ProfileStorageOnMysqlTest` runs the profile storage through the plugin's own `Database` and migrations against a real server, and `DatabaseUpgradeTest` starts there on the databases of earlier versions (see [Storage and player data](Storage-and-player-data#databases-of-earlier-versions); on SQLite it runs in every build). Their MySQL tests run only when `FOLIATE_TEST_MYSQL_PORT` is set (so `./gradlew build` skips them), against the database `foliate_test` whose tables they drop: point them at a throwaway one. CI starts MySQL 8.4 and MariaDB 11.4 and fails if either class was skipped.
 
 ## The renamed template
 
