@@ -58,10 +58,35 @@ A module takes what it needs in its constructor (the `Plugin` to register listen
 | Method | Runs on | Notes |
 | --- | --- | --- |
 | `enable()` | the server startup thread | Throwing leaves this module off without affecting the others; `disable()` is then called to undo a partial start. |
-| `reload()` | the thread that asked, never a tick thread | May do blocking I/O. A failed reload must leave the previous state in place. |
-| `disable()` | the shutdown thread | Nothing can be scheduled any more. Do what is left synchronously, and do not touch the world. |
+| `reload()` | the thread that asked, never a tick thread | May do blocking I/O. A failed reload must leave the previous state in place. A wait must be interruptible: see below. |
+| `disable()` | whichever thread disables the plugin: the shutdown thread when the server stops | Nothing scheduled from now on runs. Do what is left synchronously (blocking to save data is fine), and do not touch the world. |
 
 Modules are enabled in registration order and disabled in reverse.
+
+## When the plugin is disabled
+
+`onDisable` cancels the plugin's timers first, then disables the modules. Whether the regions still tick then depends on why the plugin is disabled:
+
+- **The server stops.** The regions have stopped ticking: nothing of yours runs alongside `disable()`.
+- **Only the plugin is disabled**, by Paper's `/reload`, a plugin manager, or after a failed start. The regions tick on. No new event or task reaches the plugin, but one already under way on a region thread may still be running while `disable()` runs, and `disable()` may itself be called from a tick thread.
+
+So the state a module shares with its events and tasks stays thread-safe until the end, and `disable()` must not leave behind what such code could still add. `ScoreboardModule` is the example: a join handled on a player's thread while the module is disabled could add a board after `disable()` has removed them all, so the module keeps a `running` flag, and whichever of the two comes last removes that board.
+
+## A reload cut short by a shutdown
+
+When the plugin is disabled during `/foliate reload`, the thread running the reload is interrupted, and the shutdown waits for the module being reloaded to return. A module whose `reload()` waits, for a region or anything else, waits interruptibly and, once interrupted, gives up at once: it keeps its previous state, throws, and leaves the interrupt status set. On Folia, a reload that waited for a region without giving up would hold the server's stop until its own timeout, since the regions have stopped:
+
+```java
+try {
+    swap.get(10, TimeUnit.SECONDS); // a CompletableFuture from schedulers.global().run(...)
+} catch (InterruptedException e) {
+    // The plugin is being disabled: keep the previous state and the interrupt status.
+    Thread.currentThread().interrupt();
+    throw e;
+}
+```
+
+`ZMenuHook#reload` is the complete version, which also makes sure that a swap starting after the reload gave up never happens. The modules after the interrupted one are not reloaded: they keep their state, are reported as failed, and the console says, as information, that the reload was stopped by the shutdown. A reload asked for once the shutdown has begun is refused, and `/foliate reload` sends no reply once the plugin is disabled.
 
 ## Required modules
 

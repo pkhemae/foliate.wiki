@@ -29,7 +29,7 @@ op Alex               make a player an operator
 stop                  stop the server (the plugin saves its data)
 ```
 
-Prefer `stop` to Ctrl+C: it lets the plugin disable cleanly and save its data.
+Prefer `stop` to Ctrl+C: it lets the plugin disable cleanly and save its data. A `stop` during `/foliate reload` cuts the reload short: the modules not reloaded yet keep their previous state, and the console says so as information, not as an error.
 
 A subcommand hidden from the console (one whose `isAvailableTo` asks for a player sender) answers "Incorrect argument for command" there: it is hidden, not broken. A subcommand that acts on a player, such as the example menu, says so from the console instead; run it as a player with `execute as <player> run foliate menu`. And do not start the server with its input redirected from `/dev/null` (as CI does for the smoke test): you could not type `stop`. To drive it from a script, give it a pipe you keep open.
 
@@ -77,6 +77,8 @@ How to read it:
 4. The fix is to move the work to the context that owns what it touches (see [Folia for Bukkit developers](Folia-for-Bukkit-developers) and [Scheduling](Scheduling)).
 
 `Unhandled exception in scheduled task` comes from the template's `Schedulers`, which logs what `execute`, `runLater` and `runTimer` fail with. Work started with `run` or `supply` gives its failure to the returned future instead: if you do not handle it, it **vanishes**. When a task seems not to run, look there first.
+
+Some failures are logged once rather than every time, so that the console stays readable: a scoreboard that cannot be drawn ("The scoreboard of Alex could not be drawn and is left as it was") is not logged again until a board draws or the plugin reloads, and a database that stops answering logs one line when the saves start failing and one when they succeed again (see [Storage and player data](Storage-and-player-data)). The scoreboard's line carries the stack trace that names the culprit.
 
 Calling `BukkitScheduler` gives a bare `java.lang.UnsupportedOperationException` with a stack trace that ends in `runTask` or `runTaskLater`: use `Schedulers`.
 

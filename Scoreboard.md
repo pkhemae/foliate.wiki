@@ -19,7 +19,7 @@ scoreboard:
   - ''
 ```
 
-Title and lines are MiniMessage. Available tags: `<player>`, `<online>`, and `<papi:...>` when PlaceholderAPI is installed. At most 15 lines. `/foliate reload` applies changes to everyone online: the boards are redrawn at once, and only rebuilt when `refresh-ticks` changed, since rebuilding one makes it flicker. A `<papi>` tag without a placeholder shows as written.
+Title and lines are MiniMessage. Available tags: `<player>`, `<online>`, and `<papi:...>` when PlaceholderAPI is installed. At most 15 lines. A board is drawn as soon as it is created, when the player joins, then every `refresh-ticks`. `/foliate reload` applies changes to everyone online: the boards are redrawn at once, and only rebuilt when `refresh-ticks` changed, since rebuilding one makes it flicker. A `<papi>` tag without a placeholder shows as written.
 
 ## Add a tag
 
@@ -57,9 +57,15 @@ Placeholder.unparsed("world", player.getWorld().getName()),
 
    Pass the module that implements the interface in `FoliatePlugin`. It works without PlaceholderAPI, and the interface is how any feature reads another's data (see [Architecture](Architecture)).
 
+## When a board cannot be drawn
+
+Placeholders run other plugins' code, which can fail. A board whose drawing fails is left as it was, and the failure is logged once, with the stack trace that points at the culprit: not again until a board draws again or the plugin reloads, rather than once per player on every refresh. MiniMessage itself turns a tag whose resolver throws an exception into plain text, so what reaches the scoreboard is mostly errors, such as a `NoClassDefFoundError` from a PlaceholderAPI expansion built against another version of its plugin, or a failure of the board library.
+
 ## How it stays safe on Folia
 
-Each player's board is created, refreshed and removed only from that player's own scheduler. Join and quit events already run there; a reload hops to it. The map of boards is the only state shared between threads.
+Each player's board is created, refreshed and removed only from that player's own scheduler. Join and quit events already run there; a reload hops to it. The map of boards is the only state shared between threads, with `disable()`.
+
+When only the plugin is disabled, the regions still tick (see [Modules](Modules)), and a refresh or a join on a player's thread can run while `disable()` removes the boards. A `running` flag keeps a board created at that moment from staying behind, and `FastBoardScoreboard` holds FastBoard's own lock while it draws, so that a draw does not interleave with the removal and does nothing on a deleted board.
 
 ## Not verified
 

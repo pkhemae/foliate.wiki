@@ -70,7 +70,7 @@ public void onQuit(PlayerQuitEvent event) {
 
 This is the heart of a module that registers `onJoin` (calling `start`) and `onQuit` as above, keeps `Map<UUID, TaskHandle> timers` in a `ConcurrentHashMap`, calls `start` for the players already online in `enable()` (a reload or a late start), and cancels every timer in `disable()`; `ScoreboardModule` is a complete one. To change what the timer does, change the lambda; to run something for **the server** (not per player), use a timer on `schedulers.global()` or `schedulers.async()` instead.
 
-The message `ticker.tick` is a key like any other: add it to `lang/en.yml` and `lang/fr.yml`. Two traps. A timer is not stopped by the plugin disabling: cancel it yourself in `disable()` (cancelling needs no scheduler). And in unit tests MockBukkit's own scheduler cannot cancel a task, so test timers with `ManualSchedulers`, and do not load the real plugin in a test of something else when it starts timers of its own (see [Testing](Testing)).
+The message `ticker.tick` is a key like any other: add it to `lang/en.yml` and `lang/fr.yml`. Two traps. A timer runs until it is cancelled: cancel yours in `disable()` (cancelling needs no scheduler). `onDisable` cancels the plugin's timers when the plugin stops, but `disable()` is also what undoes a module that failed halfway through `enable()` while the plugin runs on. And in unit tests MockBukkit's own scheduler cannot cancel a task, so test timers with `ManualSchedulers`, and do not load the real plugin in a test of something else when it starts timers of its own (see [Testing](Testing)).
 
 Teleport with `schedulers.teleport(entity, location)`: `Entity#teleport` is broken on Folia. It is safe from any thread, and completes with `false` when the teleport is refused or the entity is gone.
 
@@ -141,7 +141,13 @@ Whatever a module keeps in a field is read by several threads at once. The templ
 
 ## At shutdown
 
-Nothing can be scheduled while the plugin shuts down: global and async tasks are rejected, region and entity tasks are dropped, and a future waiting on one never completes. So what `Module#disable` has left to do, such as saving data, runs synchronously and must not touch the world. See [Modules](Modules).
+`onDisable` cancels the plugin's timers first, then disables the modules. From then on nothing runs for the plugin:
+
+- the server throws on new global and async tasks, and on new delayed or repeating region and entity ones;
+- what it still accepts (`execute` and `run` in a region or entity context) and what was queued before is skipped when its turn comes. The server does it for entity tasks; `FoliaSchedulers` does it for region and global ones, which Folia would still run;
+- a future waiting on a skipped task may never complete: do not wait on one in `disable()`.
+
+So what `Module#disable` has left to do, such as saving data, runs synchronously, on the thread that calls it, and must not touch the world. A task already running when the plugin is disabled finishes; when only the plugin is disabled and the regions still tick, it runs alongside `disable()`. See "When the plugin is disabled" in [Modules](Modules).
 
 ## Testing
 

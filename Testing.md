@@ -119,7 +119,7 @@ assertEquals("Bonjour Alex", plain(messages.render(Locale.FRENCH, "greeting", Pl
 starts a real Folia server with the server test jar instead of the plugin jar, lets the plugin test itself, stops the server, and fails unless everything went well. It checks that:
 
 - each scheduler context runs on the right thread;
-- an entity timer stops when cancelled;
+- an entity timer stops when cancelled, and stops by itself, without staying among the timers the plugin keeps, when its entity is removed;
 - a teleport requested from another thread moves the entity;
 - work for a removed entity is rejected;
 - the commands are registered and run, the database answers, and every module reloads;
@@ -139,6 +139,7 @@ The server test is not in the plugin. It is a Gradle source set of its own, `src
 | `servertest/ServerTest` | the steps, run on the real server |
 | `servertest/PlayerCheck` | what a module's check implements, for [a connected client](#with-a-connected-client) |
 | `MessageCheck`, `ProfileCheck`, `ScoreboardCheck` | one check per module, each in the package of the module it checks (`core/message`, `modules/profile`, `modules/scoreboard`) |
+| `core/scheduler/SchedulerChecks` | what the server test asks of `FoliaSchedulers` beyond its interface (whether a timer is still kept), from the scheduler's package |
 | `core/player/PlayerStoreChecks` | what the check of any module that keeps a `PlayerStore` shares: a store is a part of a module and has no check of its own |
 
 The task `serverTestJar` builds `build/server-test/…-server-test.jar`: the plugin jar, entry for entry, plus the server test, with a `plugin.yml` whose `main` is `ServerTestPlugin`. So the smoke test runs exactly what is released, and what is released contains no test code. `runFolia` and `runServer` install that jar with `-PserverTest=true` and the plugin jar otherwise; `./gradlew build` builds it too (`check` depends on it), so a server test that no longer compiles fails the build. **Never install it on a server**: it loads the spawn chunk, reloads every module and stops the server.
