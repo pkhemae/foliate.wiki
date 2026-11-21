@@ -117,8 +117,8 @@ class TallyModuleTest {
         config.enable();
         Files.createDirectories(directory.resolve("lang"));
         Files.writeString(directory.resolve("lang/en.yml"), "tally:\n  broken: \"Blocks broken: <count>\"\n");
-        MessageService messages = new MessageService(
-                directory, getClass().getClassLoader()::getResourceAsStream, () -> config.get().defaultLocale(), NOPLogger.NOP_LOGGER);
+        MessageService messages = new MessageService(directory, List.of("en", "fr"),
+                getClass().getClassLoader()::getResourceAsStream, () -> config.get().defaultLocale(), NOPLogger.NOP_LOGGER);
         messages.enable();
         tally = new TallyModule(plugin, schedulers, messages);
         tally.enable();

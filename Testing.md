@@ -61,8 +61,8 @@ void setUp() throws Exception {
     PluginYml.registerPermissions(server); // the permissions and defaults of your plugin.yml
     ConfigService<PluginConfig> config = PluginConfig.service(directory, NOPLogger.NOP_LOGGER);
     config.enable();
-    MessageService messages = new MessageService(
-            directory, getClass().getClassLoader()::getResourceAsStream, () -> config.get().defaultLocale(), NOPLogger.NOP_LOGGER);
+    MessageService messages = new MessageService(directory, List.of("en", "fr"),
+            getClass().getClassLoader()::getResourceAsStream, () -> config.get().defaultLocale(), NOPLogger.NOP_LOGGER);
     messages.enable(); // without it a message is shown as its key
     dispatcher = TestCommands.dispatcher(new PingCommand(messages)); // /foliate, with this subcommand only
 }
@@ -95,7 +95,7 @@ A `PlayerMock` always gets the default language: `setLocale` does not reach what
 assertEquals("Bonjour Alex", plain(messages.render(Locale.FRENCH, "greeting", Placeholder.unparsed("player", "Alex"))));
 ```
 
-`BundledLanguagesTest` fails when the built-in `fr.yml` does not define the same messages as `en.yml`: add every message to both, or delete the French file and the test along with it.
+`BundledLanguagesTest` fails when the built-in `fr.yml` does not define the same messages as `en.yml`: add every message to both, or remove French (see "A language" in [Making it yours](Making-it-yours)). `MessageKeysTest` fails when the code sends a literal key that `en.yml` lacks.
 
 ### When a test fails after you added something
 
@@ -105,6 +105,7 @@ assertEquals("Bonjour Alex", plain(messages.render(Locale.FRENCH, "greeting", Pl
 | a migration | tests that build the database | append the script to `ProfileModule.MIGRATIONS` (or your module's list): the tests read it |
 | a permission | `PluginYmlTest#theCodeAndThePluginYmlNameTheSamePermissions` | a `PERMISSION` constant next to the subcommand **and** the node in `build.gradle.kts` |
 | a message | `BundledLanguagesTest` | add it to every language |
+| a `messages.send(..., "key")` | `MessageKeysTest` | add the key to `en.yml`, or fix its spelling |
 | a class in a new package | `ArchitectureTest` | add `package-info.java` with `@NullMarked` (it checks that too); keep to the layering ([Architecture](Architecture)) |
 | code that can give or take `null` | the compilation, `[NullAway]` | every package is `@NullMarked`: mark what may be null with `@Nullable` (from `org.jspecify.annotations`), or make sure it is not. NullAway checks the plugin and the server test; unit tests are left out |
 | anything | the compilation, a `[CheckName]` warning | Error Prone found a likely bug (an ignored future, a comparison by identity...): fix it, or assign a future nobody needs to `_` |

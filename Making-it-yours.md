@@ -141,6 +141,16 @@ The profile example needs the database; the database alone has no user in the te
 
 **Words to grep**: `profile`, `storage`, `database`, `hikari`, `sqlite`, `mysql`, `mariadb`, `migration`.
 
+### A language
+
+French is the one language besides English. To remove it:
+
+- delete `src/main/resources/lang/fr.yml`;
+- remove `"fr"` from `List.of("en", "fr")` in `FoliatePlugin`, and in the tests that build a `MessageService` with the same list (`git grep -n 'List.of("en", "fr")' src/test` finds them): a name whose file is missing from the jar is an error;
+- delete `BundledLanguagesTest`, which compares `fr.yml` with `en.yml`, or have it compare the languages you kept.
+
+English cannot go: it is the last resort for every message. `MessageServiceTest` tests French with texts of its own, and needs nothing. A server that already ran the plugin keeps its copy of `lang/fr.yml`, which the administrator can delete.
+
 ### After the last removal
 
 Build, run the smoke test, and look for words you may have missed:

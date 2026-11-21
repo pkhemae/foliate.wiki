@@ -27,6 +27,10 @@ messages.send(player, "cooldown.wait", Placeholder.unparsed("seconds", String.va
 
 A message written as a YAML list has one line per entry. A message set to `""` is not sent, which lets an administrator turn it off.
 
+`MessageKeysTest` reads `src/main/java` and fails when a key passed as a string literal to `send`, `sendActionBar`, `render`, `renderLines` or `showTitle` is missing from `en.yml`. A key held in a variable is not checked.
+
+`send` to an audience of several players renders the message for each of them on the calling thread, one after the other: a shared tag such as `<papi:...>` is then evaluated on that thread for players whose region it does not own. To send such a message to a group, send it to each player from that player's own scheduler.
+
 ## Never parse what a player typed
 
 Pass anything that comes from a player with `Placeholder.unparsed` or `Placeholder.component`. `Placeholder.parsed` would let them inject formatting and click events.
@@ -34,6 +38,17 @@ Pass anything that comes from a player with `Placeholder.unparsed` or `Placehold
 ## Which language is used
 
 For a key, in order: the viewer's locale (`fr_CA`), its language (`fr`), the `default-locale` of `config.yml`, then the English text built into the jar. Within a language, a key missing from the file on disk falls back to the built-in text, so new messages work after an update without anyone editing a file.
+
+## Built-in languages
+
+The languages built into the jar are a constructor parameter of `MessageService`. `FoliatePlugin` passes `List.of("en", "fr")`, one entry per file in `src/main/resources/lang/`:
+
+```java
+MessageService messages = new MessageService(
+        getDataPath(), List.of("en", "fr"), this::getResource, () -> config.get().defaultLocale(), getSLF4JLogger());
+```
+
+English must be in the list, since it is the last resort for every message: the constructor refuses a list without `en`. A name in the list whose file is missing from the jar is an error. To ship another language, add its file and its name; to drop one, see "A language" in [Making it yours](Making-it-yours).
 
 ## The language files belong to the administrator
 
@@ -48,7 +63,16 @@ For a key, in order: the viewer's locale (`fr_CA`), its language (`fr`), the `de
 
 ## Shared tags
 
-`<prefix>` is available in every message. A hook can add its own with `messages.addSharedResolver(...)`, as the PlaceholderAPI hook does for `<papi:...>`. Arguments passed when sending a message take precedence over shared tags of the same name.
+A hook can add a tag to every message with `messages.addSharedResolver(...)`, as the PlaceholderAPI hook does for `<papi:...>`. Arguments passed when sending a message take precedence over shared tags of the same name.
+
+## The prefix
+
+`<prefix>` (or `<prefix/>`, in any case) is not a tag: before a message is parsed, it is replaced by the `prefix` text of the viewer's language, as if the administrator had written it there. So:
+
+- A colour the prefix leaves open carries on into the message: with `prefix: "<gray>[P] <yellow>"`, the message is yellow.
+- The prefix sees the shared tags and the message's arguments.
+- The replacement is done once, and does not look at what it inserts: a `<prefix>` inside the prefix, or in a value passed with `Placeholder.parsed`, shows as text. `\<prefix>` stays text too.
+- One limitation: the tag is also replaced inside a quoted tag argument (`<hover:show_text:'<prefix>'>`), where a prefix that holds the same quote would end the argument early.
 
 ## MiniMessage outside the language files
 
