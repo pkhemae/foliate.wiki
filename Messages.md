@@ -1,10 +1,10 @@
 # Messages
 
-Every text shown to a player lives in `lang/<locale>.yml`, written in [MiniMessage](https://docs.papermc.io/adventure/minimessage/format/), and is shown in the language of whoever receives it.
+Every text shown to a player lives in one file, `messages.yml`, written in [MiniMessage](https://docs.papermc.io/adventure/minimessage/format/). The plugin speaks one language, the one of that file: it ships in English, and an administrator translates it by editing the file.
 
 ## Add a message
 
-In `src/main/resources/lang/en.yml` (and the other languages):
+In `src/main/resources/messages.yml`:
 
 ```yaml
 cooldown:
@@ -27,39 +27,34 @@ messages.send(player, "cooldown.wait", Placeholder.unparsed("seconds", String.va
 
 A message written as a YAML list has one line per entry. A message set to `""` is not sent, which lets an administrator turn it off.
 
-`MessageKeysTest` reads `src/main/java` and fails when a key passed as a string literal to `send`, `sendActionBar`, `render`, `renderLines` or `showTitle` is missing from `en.yml`. A key held in a variable is not checked.
+`MessageKeysTest` reads `src/main/java` and fails when a key passed as a string literal to `send`, `sendActionBar`, `render`, `renderLines` or `showTitle` is missing from `messages.yml`. A key held in a variable is not checked.
 
-`send` to an audience of several players renders the message for each of them on the calling thread, one after the other: a shared tag such as `<papi:...>` is then evaluated on that thread for players whose region it does not own. To send such a message to a group, send it to each player from that player's own scheduler.
+`send` to an audience of several players renders the message for each of them on the calling thread, one after the other, since a shared tag can depend on who reads it: a tag such as `<papi:...>` is then evaluated on that thread for players whose region it does not own. To send such a message to a group, send it to each player from that player's own scheduler.
 
 ## Never parse what a player typed
 
 Pass anything that comes from a player with `Placeholder.unparsed` or `Placeholder.component`. `Placeholder.parsed` would let them inject formatting and click events.
 
-## Which language is used
+## The file belongs to the administrator
 
-For a key, in order: the viewer's locale (`fr_CA`), its language (`fr`), the `default-locale` of `config.yml`, then the English text built into the jar. Within a language, a key missing from the file on disk falls back to the built-in text, so new messages work after an update without anyone editing a file.
+`MessageService` reads `messages.yml` in the plugin folder (`plugins/Foliate/messages.yml`):
 
-## Built-in languages
+- It is copied from the jar when it is missing: on the first start, or after the administrator deleted it, which is how to get the built-in text back. A folder the server cannot write to is left as it is, with a warning, and the built-in text is used.
+- A key missing from it falls back to the text built into the jar, so the messages an update brings work without anyone editing the file. A key missing from both is shown as the key itself, with a warning in the console.
+- A broken file, one that is not saved as UTF-8, or one that cannot be read refuses a reload and keeps the previous messages. At startup, the built-in text stands in for it until it is fixed and reloaded, with an error in the console.
 
-The languages built into the jar are a constructor parameter of `MessageService`. `FoliatePlugin` passes `List.of("en", "fr")`, one entry per file in `src/main/resources/lang/`:
+## Translate the plugin
+
+- **On a server**: edit `plugins/Foliate/messages.yml`, then `/foliate reload`. Keys left untranslated keep the built-in English text.
+- **For every server**: translate `src/main/resources/messages.yml` itself. The plugin then ships in that language, and `MessageKeysTest` still checks the keys against it.
+
+A player's game language plays no part: everyone reads the same text.
+
+The constructor takes the plugin folder, a way to open a file of the jar, and a logger:
 
 ```java
-MessageService messages = new MessageService(
-        getDataPath(), List.of("en", "fr"), this::getResource, () -> config.get().defaultLocale(), getSLF4JLogger());
+MessageService messages = new MessageService(getDataPath(), this::getResource, getSLF4JLogger());
 ```
-
-English must be in the list, since it is the last resort for every message: the constructor refuses a list without `en`. A name in the list whose file is missing from the jar is an error. To ship another language, add its file and its name; to drop one, see "A language" in [Making it yours](Making-it-yours).
-
-## The language files belong to the administrator
-
-- Each built-in file is copied once: on first start, or with the update that brings it. `lang/.built-in` lists what was copied, so a file you delete is not copied again; remove its line there to get it back. A folder the server cannot write to is left as it is, with a warning.
-- Adding `lang/de.yml` adds German. Deleting a file removes that language.
-- `default-locale` falls back to its language like a player's locale: `en_US` uses `en.yml`. A built-in language whose file was deleted uses its built-in text, with a warning. A `default-locale` with no text at all is an error: at startup English stands in until it is fixed, and a reload with it is refused.
-- A file that is not saved as UTF-8 says so, and is handled like a broken one.
-- A file whose name is not a locale (`backup.yml`), or a folder named like a language file, is ignored with a warning.
-- Two files for one language (`fr_CA.yml` and `fr-CA.yml`): the first in name order that can be read is used, and the other is ignored with a warning.
-- A file that cannot be read is handled like a broken one, below.
-- A broken file refuses a reload and keeps the previous messages. At startup, the built-in text of its language stands in for it until it is fixed, with an error in the console; a broken file of a language that is not built in is skipped.
 
 ## Shared tags
 
@@ -67,13 +62,13 @@ A hook can add a tag to every message with `messages.addSharedResolver(...)`, as
 
 ## The prefix
 
-`<prefix>` (or `<prefix/>`, in any case) is not a tag: before a message is parsed, it is replaced by the `prefix` text of the viewer's language, as if the administrator had written it there. So:
+`<prefix>` (or `<prefix/>`, in any case) is not a tag: before a message is parsed, it is replaced by the `prefix` text of `messages.yml`, as if the administrator had written it there. So:
 
 - A colour the prefix leaves open carries on into the message: with `prefix: "<gray>[P] <yellow>"`, the message is yellow.
 - The prefix sees the shared tags and the message's arguments.
 - The replacement is done once, and does not look at what it inserts: a `<prefix>` inside the prefix, or in a value passed with `Placeholder.parsed`, shows as text. `\<prefix>` stays text too.
 - One limitation: the tag is also replaced inside a quoted tag argument (`<hover:show_text:'<prefix>'>`), where a prefix that holds the same quote would end the argument early.
 
-## MiniMessage outside the language files
+## MiniMessage outside messages.yml
 
-`messages.parse(viewer, text, arguments...)` renders MiniMessage that comes from elsewhere, such as a line of `config.yml`, with the same shared tags.
+`messages.parse(viewer, text, arguments...)` renders MiniMessage that comes from elsewhere, such as a line of `config.yml`, with the same shared tags. `messages.render(key, arguments...)` renders a message for no viewer in particular, such as a kick message written before the player exists (`PlayerStore` takes one); a shared tag that needs a viewer then has none.
