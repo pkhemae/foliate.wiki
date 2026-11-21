@@ -44,7 +44,7 @@ After the rename, in your repository:
 | --- | --- |
 | `src/main/java/…` | the plugin: `core/` (infrastructure), `contracts/` (what features offer each other, empty in the template), `modules/` and `hooks/` (features, with their subcommands), `commands/` (the subcommands about the whole plugin); see [Architecture](Architecture) |
 | `src/serverTest/java/…` | the server test the smoke test runs, and one check per module in that module's package; never in the plugin jar, see [Testing](Testing) |
-| `src/main/resources/` | `lang/` (the messages), `inventories/` (the example menu), `migrations/` (SQL scripts) |
+| `src/main/resources/` | `messages.yml` (the messages), `inventories/` (the example menu), `migrations/` (SQL scripts) |
 | `src/test/` | unit tests, the reference `config.yml`, and `dev.foliate.testing`, the test helpers |
 | `build.gradle.kts` | the build, the `plugin.yml` (generated from it: name, permissions, soft dependencies), the test-server tasks, `expectedModules` |
 | `gradle/libs.versions.toml` | every version, with the ones tied to the Minecraft version marked |
@@ -101,7 +101,7 @@ Remove them one at a time, and run `./gradlew build` after each. The quickest ch
 
 **Edit**
 - `FoliatePlugin`: the `ZMenuHook` import and the `hook(modules, ZMenuHook.PLUGIN_NAME, ...)` line. The subcommand went with the hook, which offered it.
-- `build.gradle.kts`: the `foliate.command.menu` permission (`PluginYmlTest` fails until it is gone). `lang/en.yml` and `lang/fr.yml`: `command.menu` and the `menu:` messages.
+- `build.gradle.kts`: the `foliate.command.menu` permission (`PluginYmlTest` fails until it is gone). `messages.yml`: `command.menu` and the `menu:` messages.
 - `build.gradle.kts`: `compileOnly(libs.zmenu.api)`, `testImplementation(libs.zmenu.api)`, its repository (`repo.groupez.dev`), `"zMenu"` in `softDepend`, the `modrinth("zmenu", ...)` line of `testServerPlugins`, `"zmenu"` in `expectedModules`. `gradle/libs.versions.toml`: the version and the library. `renovate.json`: `fr.maxlego08.menu:zmenu-api`.
 - `ServerTest` (in `src/serverTest`): `menuOpens` and its call, the `ZMenuHook` import, and **everything about the typed command**, which exists to type the menu command: `commandIsTyped`, `typedCommand`, `typedByPlayers`, the `Typed` record, the command listener, `TYPED_PROPERTY`, the `typedBefore` variable in `visit`, the imports that become unused (`CopyOnWriteArrayList`, `InventoryType`, `PlayerCommandPreprocessEvent`: the compiler does not flag unused imports) and the sentence about the menu in the class Javadoc. In `build.gradle.kts`, `clientTyped` and its `jvmArgs`.
 
@@ -127,7 +127,7 @@ The profile example needs the database; the database alone has no user in the te
 
 **Edit**
 - `FoliatePlugin`: the imports; the `Database` lines and `modules.register(database)`; the `modules.register(new ProfileModule(...))` line (the subcommand went with the module, which offered it); for the database, the `database` component of the `Parts` record and the `database` argument of `new Parts(...)`.
-- `build.gradle.kts`: the `foliate.command.profile` and `foliate.command.profile.others` permissions (`PluginYmlTest` fails until they are gone). `lang/en.yml` and `lang/fr.yml`: `command.profile` and `profile:`.
+- `build.gradle.kts`: the `foliate.command.profile` and `foliate.command.profile.others` permissions (`PluginYmlTest` fails until they are gone). `messages.yml`: `command.profile` and `profile:`.
 - `ServerTestPlugin` (in `src/serverTest`): the `ProfileCheck` and `ProfileModule` imports and the `enabledOf(ProfileModule.class)` line in `checks`; for the database, `parts.database()` in `started`.
 - `ServerTest` (in `src/serverTest`): `profileCommandRuns` and its call, `profilesEnabled`, the `ProfileModule` import, `"foliate profile"` in `commandsAreRegistered`; for the database, the `Database` constructor parameter, field and import, and `databaseAnswers` and its call.
 - `PluginConfig`: the `storage` field, its comment, getter, import and `validate()` call. `PluginConfigTest`: the `storage:` cases and assertions (`settingsLeftEmptyKeepTheirDefault` loops over the empty settings of all sections: it is left with the ones you kept). `config-reference.yml`: the `storage:` section.
@@ -140,16 +140,6 @@ The profile example needs the database; the database alone has no user in the te
 **Docs**: README (features, status), changelog, [Releasing](Releasing) (the "Outbound connections" statement becomes "connects to nothing"), wiki page [Storage and player data](Storage-and-player-data) and the profile command in [Commands](Commands).
 
 **Words to grep**: `profile`, `storage`, `database`, `hikari`, `sqlite`, `mysql`, `mariadb`, `migration`.
-
-### A language
-
-French is the one language besides English. To remove it:
-
-- delete `src/main/resources/lang/fr.yml`;
-- remove `"fr"` from `List.of("en", "fr")` in `FoliatePlugin`, and in the tests that build a `MessageService` with the same list (`git grep -n 'List.of("en", "fr")' src/test` finds them): a name whose file is missing from the jar is an error;
-- delete `BundledLanguagesTest`, which compares `fr.yml` with `en.yml`, or have it compare the languages you kept.
-
-English cannot go: it is the last resort for every message. `MessageServiceTest` tests French with texts of its own, and needs nothing. A server that already ran the plugin keeps its copy of `lang/fr.yml`, which the administrator can delete.
 
 ### After the last removal
 
@@ -191,4 +181,4 @@ Find the hand-written ones with `git grep -n '26\.2'`.
 
 `apiVersion` in `plugin.yml`, the test server and the version the client test downloads all follow `minecraft` by themselves.
 
-Check it with `./gradlew build`, then `./gradlew runFolia -PserverTest=true`. **Expect a few breaks.** When this was tried on 26.3, two things failed: the test helper `CommandSource` (which implements Paper's `CommandSourceStack`) needed three new methods the compiler listed, and `MessageServiceTest#playerWhoseLanguageCannotBeReadIsReported` failed because MockBukkit's handling of a player's locale had changed. Both are in the tests, not in the plugin, and the failure says what to change. Soft dependencies (PlaceholderAPI, zMenu) may need a newer version too.
+Check it with `./gradlew build`, then `./gradlew runFolia -PserverTest=true`. **Expect a few breaks.** When this was tried on 26.3, two things failed: the test helper `CommandSource` (which implements Paper's `CommandSourceStack`) needed three new methods the compiler listed, and a test of `MessageServiceTest` failed because MockBukkit's handling of a player's locale had changed (that test has gone since, with the per-player language). Both were in the tests, not in the plugin, and the failure said what to change. Soft dependencies (PlaceholderAPI, zMenu) may need a newer version too.

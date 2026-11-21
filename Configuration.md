@@ -97,7 +97,7 @@ A setting read through a ConfigLib `Serializer` of your own (`@SerializeWith`, a
 - When the plugin rewrites the file, it keeps its POSIX permissions, owner and group. The temporary file it writes first, and the `.bak` of a migration, are created readable by the server's user only, and get the original's group, owner and permissions once the text is in them.
 - A `config.yml` that is a symbolic link is written through to its target, which stays a link. A target the server cannot reach (a folder it may not enter, a loop of links) fails the start, and a reload keeps the running settings. A link whose target does not exist yet counts as a fresh install, written through the link.
 - A valid file the server cannot write (a read-only file or folder) does not stop the plugin: the settings are loaded, and a warning says the file was not brought up to date.
-- A message about a file that cannot be read or written names the file and gives a short reason, such as `config.yml could not be read or written (permission denied)`, never an absolute path. The same goes for the language files.
+- A message about a file that cannot be read or written names the file and gives a short reason, such as `config.yml could not be read or written (permission denied)`, never an absolute path. The same goes for `messages.yml`.
 
 ## Rename or move a setting
 
@@ -114,4 +114,4 @@ The step at index `i` upgrades a file from version `i + 1`, and `PluginConfig.VE
 
 Files the plugin owns are read with ConfigLib or `core.yaml.Yaml`, both YAML 1.2. Do not use Bukkit's `YamlConfiguration` on them: it speaks YAML 1.1, where `no` or `12:30` are not strings, and would change the type of an administrator's values.
 
-`Yaml.parse` refuses a file that would hang the server or exhaust its memory, each with a plain message that gives the line where it can: more than 64 nested levels, an alias (`*`) inside the anchor (`&`) it names, more than 100,000 values once aliases are expanded, more than 50 aliases of sections or lists, more than 3 MB of text, and a second document (a line `---`). `config.yml` and the language files all go through it.
+`Yaml.parse` refuses a file that would hang the server or exhaust its memory, each with a plain message that gives the line where it can: more than 64 nested levels, an alias (`*`) inside the anchor (`&`) it names, more than 100,000 values once aliases are expanded, more than 50 aliases of sections or lists, more than 3 MB of text, and a second document (a line `---`). `config.yml` and `messages.yml` both go through it.

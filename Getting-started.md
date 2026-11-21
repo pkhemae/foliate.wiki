@@ -38,7 +38,7 @@ Always check a change on Folia, not only with `./gradlew build`: Paper and the u
 - `/foliate reload`: reloads the configuration, the messages, the menus and the scoreboard.
 - `/foliate menu`: opens the example menu, when zMenu is installed.
 - `/foliate profile [player]`: shows a player's profile (first seen, joins).
-- `plugins/Foliate/config.yml`, `lang/`, `inventories/` and `data.db`.
+- `plugins/Foliate/config.yml`, `messages.yml`, `inventories/` and `data.db`.
 
 ## How the code is organised
 

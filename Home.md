@@ -15,7 +15,7 @@ Everything under `modules/` and `hooks/` is example code you can delete: the min
 | react to something a player does | [Events](Events) |
 | do something after a delay, or every few seconds for every player | [Scheduling](Scheduling) |
 | let an administrator change a setting | [Configuration](Configuration) |
-| say something to players, in their language | [Messages](Messages) |
+| say something to players, in a text an administrator can change or translate | [Messages](Messages) |
 | keep data per player, or in a database | [Storage and player data](Storage-and-player-data) |
 | try the plugin by hand, attach a debugger, read an error | [Debugging](Debugging) |
 | test my code, and check it on a real server | [Testing](Testing) |

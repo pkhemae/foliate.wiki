@@ -73,7 +73,7 @@ Things worth noticing:
 - **The state is a `ConcurrentHashMap` of immutable values**, updated with `merge`, which is atomic per key. A plain `HashMap` here would corrupt itself under parallel events, and `counts.put(id, counts.get(id) + 1)` would lose updates: read and write in one atomic operation.
 - **The state is removed when the player quits**, or the map would grow with every player who ever joined.
 - **`executeOrRun` on the player's scheduler** runs the message at once when the handler already is on the player's region, and schedules it otherwise. `EntityRetiredException` means the player left before it could run: see [Folia for Bukkit developers](Folia-for-Bukkit-developers).
-- **The text is a message key**, `tally.broken`, not a string: add it to `lang/en.yml` and the other languages (see [Messages](Messages)).
+- **The text is a message key**, `tally.broken`, not a string: add it to `messages.yml` (see [Messages](Messages)).
 - **No player text is ever parsed as MiniMessage**: `Placeholder.unparsed` for values.
 
 The imports of the module are the ones the code names: `dev.foliate.core.message.MessageService`, `dev.foliate.core.module.Module`, `dev.foliate.core.scheduler.EntityRetiredException` and `Schedulers`, `net.kyori.adventure.text.minimessage.tag.resolver.Placeholder`, and from Bukkit `Player`, `EventHandler`, `EventPriority`, `HandlerList`, `Listener`, `BlockBreakEvent`, `PlayerQuitEvent` and `Plugin`. The package needs a `package-info.java` with `@NullMarked` like every package (a test checks it).
@@ -86,7 +86,7 @@ In `FoliatePlugin#start`, with the other modules (dependencies first):
 modules.register(new TallyModule(this, schedulers, messages));
 ```
 
-and the message, in `lang/en.yml` and `lang/fr.yml` (a test fails when the two files do not define the same messages):
+and the message, in `src/main/resources/messages.yml` (`MessageKeysTest` fails when a key the code sends is missing from it):
 
 ```yaml
 tally:
@@ -113,12 +113,9 @@ class TallyModuleTest {
     void setUp() throws Exception {
         server = MockBukkit.mock();
         Plugin plugin = MockBukkit.createMockPlugin();
-        ConfigService<PluginConfig> config = PluginConfig.service(directory, NOPLogger.NOP_LOGGER);
-        config.enable();
-        Files.createDirectories(directory.resolve("lang"));
-        Files.writeString(directory.resolve("lang/en.yml"), "tally:\n  broken: \"Blocks broken: <count>\"\n");
-        MessageService messages = new MessageService(directory, List.of("en", "fr"),
-                getClass().getClassLoader()::getResourceAsStream, () -> config.get().defaultLocale(), NOPLogger.NOP_LOGGER);
+        Files.writeString(directory.resolve("messages.yml"), "tally:\n  broken: \"Blocks broken: <count>\"\n");
+        MessageService messages = new MessageService(
+                directory, getClass().getClassLoader()::getResourceAsStream, NOPLogger.NOP_LOGGER);
         messages.enable();
         tally = new TallyModule(plugin, schedulers, messages);
         tally.enable();
@@ -153,11 +150,11 @@ class TallyModuleTest {
 A few details of this test:
 
 - `MockBukkit.createMockPlugin()` is the `Plugin` the module registers its listener with. The listener is real: `callEvent` reaches it.
-- The messages need a language file: the test writes its own, so that it does not depend on the plugin's texts (a key the file lacks falls back to the built-in text).
+- The messages need a `messages.yml`: the test writes its own in the plugin folder it gives `MessageService`, so that it does not depend on the plugin's texts (a key the file lacks falls back to the built-in text).
 - `schedulers.tick(1)` runs what `executeOrRun` scheduled: `ManualSchedulers` never runs a task by itself. To check *which* context the module chose, assert on `schedulers.contextsUsed()`.
 - Do not load the real plugin (`MockBukkit.load(FoliatePlugin.class)`) in a test that adds players, unless you want every module of the plugin to react to them. The command tests read the permissions from `plugin.yml` instead; see "Testing a command" in [Testing](Testing).
 
-The test's imports, apart from JUnit and MockBukkit's `MockBukkit`, `ServerMock` and `PlayerMock`: `dev.foliate.PluginConfig`, `dev.foliate.core.config.ConfigService`, `dev.foliate.core.message.MessageService`, `dev.foliate.core.scheduler.ManualSchedulers` (it is in the test sources), `org.slf4j.helpers.NOPLogger`, and Adventure's `PlainTextComponentSerializer`.
+The test's imports, apart from JUnit and MockBukkit's `MockBukkit`, `ServerMock` and `PlayerMock`: `java.nio.file.Files` and `Path`, `dev.foliate.core.message.MessageService`, `dev.foliate.core.scheduler.ManualSchedulers` (it is in the test sources), `org.slf4j.helpers.NOPLogger`, from Bukkit `Plugin`, `Block`, `Material` and `BlockBreakEvent`, and Adventure's `Component` and `PlainTextComponentSerializer`.
 
 ## Check it on a real server
 

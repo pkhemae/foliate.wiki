@@ -8,7 +8,7 @@ The unit tests and the smoke test cannot show you everything: a command's output
 ./gradlew runFolia
 ```
 
-builds the plugin, then starts a Folia server in `run/` with it. The plugin's files are in `run/plugins/<YourPlugin>/` (`config.yml`, `lang/`, the database), the log is `run/logs/latest.log`, and the world, `server.properties` and the rest are in `run/` as on any server. Delete `run/` to start from scratch.
+builds the plugin, then starts a Folia server in `run/` with it. The plugin's files are in `run/plugins/<YourPlugin>/` (`config.yml`, `messages.yml`, the database), the log is `run/logs/latest.log`, and the world, `server.properties` and the rest are in `run/` as on any server. Delete `run/` to start from scratch.
 
 The first start needs the [Minecraft EULA](https://aka.ms/MinecraftEULA) accepted. Either write `eula=true` in `run/eula.txt`, or pass `-PacceptEula=true` to Gradle (it is what CI does):
 
@@ -45,7 +45,7 @@ Remember that the server does not know you are an operator until you `op` yourse
 
 | You changed | Do |
 | --- | --- |
-| `config.yml`, `lang/*.yml`, menus | Edit the file in `run/plugins/<YourPlugin>/`, then run `/<command> reload`: no restart. A mistake is reported in one line and the previous state is kept. |
+| `config.yml`, `messages.yml`, menus | Edit the file in `run/plugins/<YourPlugin>/`, then run `/<command> reload`: no restart. A mistake is reported in one line and the previous state is kept. |
 | The Java code | Stop the server and start `./gradlew runFolia` again: it rebuilds the jar. A plugin is not hot-swapped. |
 | A database script | Never edit a script that has run; add a new one (see [Storage and player data](Storage-and-player-data)). To start over on a test server, delete the database file in `run/plugins/<YourPlugin>/`. |
 

@@ -49,7 +49,7 @@ A module takes what it needs in its constructor (the `Plugin` to register listen
 | Do something every so often, or after a delay | "After a delay" and "Repeating work" in [Scheduling](Scheduling) |
 | Add a subcommand: write it in the module's package and have the module implement `SubcommandProvider` | [Commands](Commands) |
 | Have settings an administrator can change | [Configuration](Configuration) |
-| Say something to players, in their language | [Messages](Messages) |
+| Say something to players, in a text an administrator can change or translate | [Messages](Messages) |
 | Keep data per player, or any data, in a database | [Storage and player data](Storage-and-player-data) |
 | Be checked on a real server | [Testing](Testing) |
 
