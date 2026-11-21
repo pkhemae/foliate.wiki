@@ -42,7 +42,7 @@ After the rename, in your repository:
 
 | File or folder | What it is |
 | --- | --- |
-| `src/main/java/…` | the plugin: `core/` (infrastructure), `contracts/` (what features offer each other), `modules/` and `hooks/` (features, with their subcommands), `commands/` (the subcommands about the whole plugin); see [Architecture](Architecture) |
+| `src/main/java/…` | the plugin: `core/` (infrastructure), `contracts/` (what features offer each other, empty in the template), `modules/` and `hooks/` (features, with their subcommands), `commands/` (the subcommands about the whole plugin); see [Architecture](Architecture) |
 | `src/serverTest/java/…` | the server test the smoke test runs, and one check per module in that module's package; never in the plugin jar, see [Testing](Testing) |
 | `src/main/resources/` | `lang/` (the messages), `inventories/` (the example menu), `migrations/` (SQL scripts) |
 | `src/test/` | unit tests, the reference `config.yml`, and `dev.foliate.testing`, the test helpers |
@@ -75,7 +75,7 @@ Remove them one at a time, and run `./gradlew build` after each. The quickest ch
 - `src/test/resources/config-reference.yml`: the `scoreboard:` section (see [Configuration](Configuration)).
 - `build.gradle.kts`: `implementation(libs.fastboard)` and `"scoreboard"` in `expectedModules`. `gradle/libs.versions.toml`: the `fastboard` version and library.
 
-**CI and docs**: the scoreboard word in the comment of the connected-client job in `build.yml`; `CLAUDE.md` (an example mentions `config.get().scoreboard()`); a Javadoc in `MessageService` that mentions scoreboard lines. After a rename the README and the changelog are already yours and the wiki pages are the template's: nothing to do there.
+**Docs**: `CLAUDE.md` (an example mentions `config.get().scoreboard()`), and a comment in `ConfigService` that takes `scoreboard: {}` as its example. After a rename the README and the changelog are already yours and the wiki pages are the template's: nothing to do there.
 
 **Words to grep**: `scoreboard`, `fastboard`.
 
@@ -108,7 +108,7 @@ Remove them one at a time, and run `./gradlew build` after each. The quickest ch
 - `build.yml`: delete the `typed` axis and its `exclude`, then every use of `matrix.typed`: the job `name`, the cache `key`, the artifact `name`, the `TYPED` entry of `env:` (and the `env:` itself if it is left empty, which is invalid).
 - `.github/scripts/client-test.sh`: delete everything that mentions `TYPED`, `TYPED_COMMAND`, `SPECIFICS_*` (the mod and its checksum), `LOADER` (used twice, once in the `launch` command), `typer_pid`, `type_when_joined`, `-PclientTyped`, the final check that the command was typed once per visit, and the `Typed by` pattern in `show_logs`. Keep the `exec 7<>client-in.fifo` pipe: the launcher quits without an open input. An unset variable fails only in CI, with `unbound variable`.
 
-**Docs**: `.github/ISSUE_TEMPLATE/bug_report.md`, the comment of the connected-client job that mentions "an open menu", and nothing in `contracts/`, which holds no contract in the template. The template's README, changelog and wiki ([Menus](Menus), [Optional integrations](Optional-integrations)) need nothing from you after a rename.
+**Docs**: `.github/ISSUE_TEMPLATE/bug_report.md`, and nothing in `contracts/`, which holds no contract in the template. The template's README, changelog and wiki ([Menus](Menus), [Optional integrations](Optional-integrations)) need nothing from you after a rename.
 
 **Words to grep**: `zmenu`, `menu`, `typed`, `inventories`. `typed` also matches comments like "whoever typed it": ignore those.
 
@@ -134,7 +134,7 @@ The profile example needs the database; the database alone has no user in the te
 - **If you kept the scoreboard**: `ScoreboardSettings` and `config-reference.yml` mention `<papi:foliate_joins>`, the placeholder `ProfileModule` registers: change the example.
 - **If PlaceholderAPI is gone**, nothing else uses the placeholder registry: delete `core/placeholder/` and its test, the `placeholders` variable and the line `placeholders.register("version", ...)` in `FoliatePlugin`, and `Clock` (the import and the argument) if nothing else needs it.
 
-**CI**: the **Storage on MySQL and MariaDB** job (`database-test`), and in `build.yml` the comment of the connected-client job that mentions a saved profile. In that job the checks of the profile go with `ProfileCheck` and its line in `ServerTestPlugin` (above); what is left of it checks the language of the messages.
+**CI**: the **Storage on MySQL and MariaDB** job (`database-test`). In the connected-client job the checks of the profile go with `ProfileCheck` and its line in `ServerTestPlugin` (above); what is left of it checks the language of the messages.
 
 **Docs**: README (features, status), changelog, [Releasing](Releasing) (the "Outbound connections" statement becomes "connects to nothing"), wiki page [Storage and player data](Storage-and-player-data) and the profile command in [Commands](Commands).
 

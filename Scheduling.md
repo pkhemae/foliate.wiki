@@ -37,6 +37,8 @@ schedulers.entity(player).runLater(Duration.ofSeconds(5), () -> messages.send(pl
 
 Delays are given as a `Duration` and become whole ticks (rounded down, never less than one tick). `Ticks.duration(n)` from Adventure gives a delay in ticks. `runLater` returns a `TaskHandle`: `cancel()` it if the work becomes pointless. If the player has left when it comes due, the task is dropped.
 
+`runLater` and `runTimer` never throw `EntityRetiredException`: when the entity is already gone, they return a handle that is already cancelled (`isCancelled()` is true), and the task never runs.
+
 ### Repeating work
 
 "Every 30 seconds, for every online player" is **one timer per player**, started on join and cancelled on quit, on the player's own scheduler: it then follows them from region to region and stops by itself when they are removed. Do not run one timer that loops over `getOnlinePlayers()`: it would touch every player from one thread.
@@ -45,15 +47,15 @@ Delays are given as a `Duration` and become whole ticks (rounded down, never les
 private static final Duration PERIOD = Duration.ofSeconds(30);
 
 private void start(Player player) {
-    try {
-        TaskHandle timer = schedulers.entity(player)
-                .runTimer(PERIOD, PERIOD, () -> messages.send(player, "ticker.tick"));
-        TaskHandle previous = timers.put(player.getUniqueId(), timer);
-        if (previous != null) {
-            previous.cancel();
-        }
-    } catch (EntityRetiredException gone) {
+    TaskHandle timer = schedulers.entity(player)
+            .runTimer(PERIOD, PERIOD, () -> messages.send(player, "ticker.tick"));
+    if (timer.isCancelled()) {
         // The player left before the timer could start: nothing to repeat.
+        return;
+    }
+    TaskHandle previous = timers.put(player.getUniqueId(), timer);
+    if (previous != null) {
+        previous.cancel();
     }
 }
 

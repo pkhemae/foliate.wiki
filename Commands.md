@@ -13,17 +13,19 @@ The infrastructure, `RootCommand`, `Subcommand` and `SubcommandProvider`, is in 
 
 ## Add a subcommand
 
-**1. Write its class**, in the package it belongs to. Its permission node is a `PERMISSION` constant next to it:
+**1. Write its class**, in the package it belongs to. A subcommand about the plugin as a whole goes in `commands/` and is public, with a public constructor, since `FoliatePlugin` creates it from another package. Its permission node is a `PERMISSION` constant next to it:
 
 ```java
-final class PingCommand implements Subcommand {
+package dev.foliate.commands;
+
+public final class PingCommand implements Subcommand {
 
     /** Declared in the plugin.yml with the other nodes. */
     static final String PERMISSION = "foliate.command.ping";
 
     private final MessageService messages;
 
-    PingCommand(MessageService messages) {
+    public PingCommand(MessageService messages) {
         this.messages = messages;
     }
 
@@ -47,7 +49,9 @@ final class PingCommand implements Subcommand {
 }
 ```
 
-**2. Hand it over.** A subcommand of the plugin as a whole is public, in `commands/`, and goes in the list of `FoliatePlugin#start`:
+A subcommand of a feature goes in that feature's package instead, and stays package-private (`final class`, no `public`): only its module creates it.
+
+**2. Hand it over.** A subcommand of the plugin as a whole goes in the list of `FoliatePlugin#start`:
 
 ```java
 subcommands.add(new PingCommand(messages));
