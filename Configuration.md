@@ -35,6 +35,19 @@ Fields cannot be `final` (the library sets them by reflection), so there are no 
    modules.register(new GreetingModule(() -> config.get().greeting(), messages));
    ```
 
+## A file of its own
+
+Settings that do not belong in `config.yml`, such as a long list of rewards, can have a file of their own. Its class is written like `PluginConfig`: annotated with `@Configuration`, implementing `ConfigRoot`, with a `configVersion` field and a `validate()`. Create one `ConfigService` per file in `FoliatePlugin#start`, and register it before the modules that read it:
+
+```java
+ConfigService<RewardsConfig> rewards = new ConfigService<>(
+        getDataPath(), "rewards.yml", getSLF4JLogger(), RewardsConfig.class, RewardsConfig::new, List.of(), "Foliate rewards.");
+modules.register(rewards);
+modules.register(new RewardsModule(() -> rewards.get().daily(), messages));
+```
+
+The name must be a `.yml` file directly in the plugin folder. Each service is a module of its own, named after its file: `config` for `config.yml`, `config:rewards` for `rewards.yml`, so it never takes the name of a feature. Like `config.yml`, the file is required (a broken one stops the start), reloads with `/foliate reload`, and has its own migrations (the `List.of()` above). `PluginConfigTest` only holds `config.yml` still: give the new file a test of its own if you want the same.
+
 ## Update the reference file
 
 The file a fresh install gets is the contract with administrators, and a test holds it still: `PluginConfigTest#freshInstallWritesTheReferenceFile` compares it with `src/test/resources/config-reference.yml`. **Adding, renaming or re-documenting a setting makes that test fail until the reference follows**, with a long "expected / but was" of YAML. Update it so:
@@ -81,6 +94,10 @@ A setting read through a ConfigLib `Serializer` of your own (`@SerializeWith`, a
 - A decimal for a whole-number setting (`refresh-ticks: 1.5`) is refused rather than cut to `1`; a setting read by a serializer of its own decides for itself. A file not saved as UTF-8 is refused with a message that says so.
 - An empty file gets the defaults.
 - On/off settings are written `true` or `false` (YAML 1.2).
+- When the plugin rewrites the file, it keeps its POSIX permissions, owner and group. The temporary file it writes first, and the `.bak` of a migration, are created readable by the server's user only, and get the original's group, owner and permissions once the text is in them.
+- A `config.yml` that is a symbolic link is written through to its target, which stays a link. A target the server cannot reach (a folder it may not enter, a loop of links) fails the start, and a reload keeps the running settings. A link whose target does not exist yet counts as a fresh install, written through the link.
+- A valid file the server cannot write (a read-only file or folder) does not stop the plugin: the settings are loaded, and a warning says the file was not brought up to date.
+- A message about a file that cannot be read or written names the file and gives a short reason, such as `config.yml could not be read or written (permission denied)`, never an absolute path. The same goes for the language files.
 
 ## Rename or move a setting
 
@@ -96,3 +113,5 @@ The step at index `i` upgrades a file from version `i + 1`, and `PluginConfig.VE
 ## One YAML dialect
 
 Files the plugin owns are read with ConfigLib or `core.yaml.Yaml`, both YAML 1.2. Do not use Bukkit's `YamlConfiguration` on them: it speaks YAML 1.1, where `no` or `12:30` are not strings, and would change the type of an administrator's values.
+
+`Yaml.parse` refuses a file that would hang the server or exhaust its memory, each with a plain message that gives the line where it can: more than 64 nested levels, an alias (`*`) inside the anchor (`&`) it names, more than 100,000 values once aliases are expanded, more than 50 aliases of sections or lists, more than 3 MB of text, and a second document (a line `---`). `config.yml` and the language files all go through it.

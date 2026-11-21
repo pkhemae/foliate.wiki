@@ -55,7 +55,8 @@ dev.foliate
 │   ├── command/         RootCommand, Subcommand, SubcommandProvider
 │   ├── placeholder/     PlaceholderRegistry
 │   ├── player/          PlayerStore: data kept per player, loaded before they exist and saved in order
-│   └── yaml/            Yaml, the one YAML dialect for the plugin's files
+│   ├── yaml/            Yaml, the one YAML dialect for the plugin's files
+│   └── io/              FileErrors: a short reason for a file error, without its path
 ├── contracts/           what features offer each other: interfaces and value types (none yet)
 ├── modules/             the features: scoreboard, profile (with its subcommand)
 ├── hooks/               integrations with other plugins: placeholderapi, zmenu (with its subcommand)
