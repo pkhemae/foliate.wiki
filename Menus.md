@@ -17,11 +17,11 @@ Menus are rendered by [zMenu](https://github.com/Maxlego08/zMenu), an optional d
    menus.open(player, "shop");
    ```
 
-`open` is safe from any thread: the menu is opened from the player's own region. It looks the menu up in zMenu each time, by the plugin and the file name, and only for a name in `MENUS`. The player is told when the menu does not exist (`menu.unknown`), or when menus are unavailable (`menu.unavailable`): the hook is not running, or the lookup failed. zMenu keeps a plugin's menus in a plain list, which a reload on the global region can be changing while a player's region reads it; such a failure is logged at debug level only, and trying again works.
+`open` is safe from any thread: the menu is opened from the player's own region. It looks the menu up in zMenu each time, by the plugin and the file name, and only for a name in `MENUS`. The player is told when the menu does not exist (`zmenu.unknown`), or when menus are unavailable (`zmenu.unavailable`): the hook is not running, or the lookup failed. zMenu keeps a plugin's menus in a plain list, which a reload on the global region can be changing while a player's region reads it; such a failure is logged at debug level only, and trying again works.
 
 ## Without zMenu
 
-Without zMenu, or when its hook failed to enable, `/foliate menu`, which the hook offers itself (`MenuCommand`, in `hooks/zmenu/`), does not exist. Nothing outside the hook knows zMenu.
+Without zMenu, or when its hook failed to enable, `/foliate menu`, which the hook offers itself (`MenuCommand`, in `hooks/zmenu/command/`), does not exist. Nothing outside the hook knows zMenu.
 
 A module that needs to open menus must not import the hook (a feature never depends on another): give it a narrow interface in `contracts/menu/` that `ZMenuHook` implements, and hand it the hook from `FoliatePlugin`, or ask the module manager once the modules are enabled (`modules.enabledOf(YourInterface.class)`). See [Architecture](Architecture). `MenuException`, what the hook throws when the menus cannot be loaded, stays in the hook.
 

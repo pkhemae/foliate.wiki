@@ -7,9 +7,9 @@ The plugin has one command, `/foliate`, made of subcommands. Each subcommand is 
 | It is about | It lives in | It is added by |
 | --- | --- | --- |
 | the plugin as a whole (`info`, `reload`) | `commands/` | the list in `FoliatePlugin#start` |
-| one feature (`profile`, `menu`) | that feature's package (`modules/profile/`, `hooks/zmenu/`) | the feature's module, which implements `SubcommandProvider` |
+| one feature (`profile`, `menu`) | that feature's `command` package (`modules/profile/command/`, `hooks/zmenu/command/`) | the feature's module, which implements `SubcommandProvider` |
 
-The infrastructure, `RootCommand`, `Subcommand` and `SubcommandProvider`, is in `core/command/` and knows no feature. A feature's subcommand lives with what it acts on: it can use the module's package-private methods instead of an interface made for it, it exists exactly when its module is enabled, and deleting the feature deletes it.
+The infrastructure, `RootCommand`, `Subcommand` and `SubcommandProvider`, is in `core/command/` and knows no feature. A feature's subcommand lives with what it acts on: it receives what it needs from its module through its constructor, with no interface made for it in `contracts`, it exists exactly when its module is enabled, and deleting the feature deletes it.
 
 ## Add a subcommand
 
@@ -49,7 +49,7 @@ public final class PingCommand implements Subcommand {
 }
 ```
 
-A subcommand of a feature goes in that feature's package instead, and stays package-private (`final class`, no `public`): only its module creates it.
+A subcommand of a feature goes in that feature's `command` package instead (`modules/homes/command/`). It is public as well, with a public constructor, since its module creates it from the package above; but only that module may use it, which `ArchitectureTest` checks. It receives what it needs through its constructor, ideally as functions rather than the module itself, as `HomeCommand` below gets `this::home`. See [Laying out a feature](Architecture#laying-out-a-feature).
 
 **2. Hand it over.** A subcommand of the plugin as a whole goes in the list of `FoliatePlugin#start`:
 
@@ -64,7 +64,7 @@ public final class HomesModule implements Module, SubcommandProvider {
 
     @Override
     public List<Subcommand> subcommands() {
-        return List.of(new HomeCommand(this, messages));
+        return List.of(new HomeCommand(this::home, messages));
     }
 }
 ```
@@ -103,7 +103,7 @@ The `default` of a node in `build.gradle.kts` decides who has it when nobody gra
 A subcommand of the shape `/foliate <thing> [player]`, which shows something about the player who runs it or about the one named, has many checks to get right. `core.command.PlayerTarget` makes them all, so the subcommand only says what to do for its target. `ProfileCommand` (`/foliate profile [player]`) is the worked example; here a `stats` subcommand:
 
 ```java
-final class StatsCommand implements Subcommand {
+public final class StatsCommand implements Subcommand {
 
     /** To see one's own stats. Declared in the plugin.yml with the other nodes. */
     static final String PERMISSION = "foliate.command.stats";
@@ -116,7 +116,7 @@ final class StatsCommand implements Subcommand {
     private final PlayerTarget target;
 
     /** @param kills the cached kills of an online player, from the module that keeps them */
-    StatsCommand(Function<UUID, OptionalInt> kills, MessageService messages, Server server) {
+    public StatsCommand(Function<UUID, OptionalInt> kills, MessageService messages, Server server) {
         this.kills = kills;
         this.messages = messages;
         this.target = new PlayerTarget(server, messages, PERMISSION_OTHERS, "command.stats");
@@ -190,7 +190,7 @@ node.then(Commands.argument("player", StringArgumentType.word())
         .executes(context -> { /* ... */ }));
 ```
 
-`ProfileCommand` also shows **a subcommand of a feature**: it lives in `modules/profile/`, package-private, and `ProfileModule` offers it from `subcommands()`. It reads the module directly, with no interface made for it, and exists only when the profiles are loaded. See [Architecture](Architecture).
+`ProfileCommand` also shows **a subcommand of a feature**: it lives in `modules/profile/command/`, and `ProfileModule` offers it from `subcommands()`, giving it `this::find` as the `Function<UUID, Optional<PlayerProfile>>` it reads profiles with. It needs no interface in `contracts`, never sees the module itself, and exists only when the profiles are loaded. See [Architecture](Architecture).
 
 ### Other player arguments
 

@@ -65,6 +65,6 @@ dev.foliate
 
 That is `src/main/java`, the plugin. The server test the smoke test runs is in `src/serverTest/java`, out of the plugin jar: `ServerTest` and `ServerTestPlugin` in `dev.foliate.servertest`, and one check per module in that module's package (see [Testing](Testing)).
 
-Dependencies are passed through constructors. There are no static singletons and no injection framework: `FoliatePlugin#start` is the one place that shows what depends on what. See [Architecture](Architecture) for the rules behind this layout.
+Dependencies are passed through constructors. There are no static singletons and no injection framework: `FoliatePlugin#start` is the one place that shows what depends on what. See [Architecture](Architecture) for the rules behind this layout, and [Laying out a feature](Architecture#laying-out-a-feature) for the one layout every feature follows inside its package.
 
 Next: [Folia for Bukkit developers](Folia-for-Bukkit-developers) if you come from Bukkit or Paper, then [Scheduling](Scheduling).

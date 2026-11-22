@@ -41,13 +41,15 @@ modules.register(new GreetingModule(messages));
 
 A module takes what it needs in its constructor (the `Plugin` to register listeners with, `Schedulers`, `MessageService`, a supplier of its settings) and never reaches for it elsewhere.
 
+The module class is the feature's entry point and only wires it: the logic goes in a domain class next to it, and the subcommands, listeners and SQL in the `command/`, `listener/` and `storage/` packages below it. Every feature follows that layout, and its names, and `ArchitectureTest` checks it: see [Laying out a feature](Architecture#laying-out-a-feature).
+
 ## What do you want your module to do?
 
 | It should | Read |
 | --- | --- |
 | React to something a player does or that happens in the world | [Events](Events) |
 | Do something every so often, or after a delay | "After a delay" and "Repeating work" in [Scheduling](Scheduling) |
-| Add a subcommand: write it in the module's package and have the module implement `SubcommandProvider` | [Commands](Commands) |
+| Add a subcommand: write it in the module's `command` package and have the module implement `SubcommandProvider` | [Commands](Commands) |
 | Have settings an administrator can change | [Configuration](Configuration) |
 | Say something to players, in a text an administrator can change or translate | [Messages](Messages) |
 | Keep data per player, or any data, in a database | [Storage and player data](Storage-and-player-data) |
@@ -70,7 +72,7 @@ Modules are enabled in registration order and disabled in reverse.
 - **The server stops.** The regions have stopped ticking: nothing of yours runs alongside `disable()`.
 - **Only the plugin is disabled**, by Paper's `/reload`, a plugin manager, or after a failed start. The regions tick on. No new event or task reaches the plugin, but one already under way on a region thread may still be running while `disable()` runs, and `disable()` may itself be called from a tick thread.
 
-So the state a module shares with its events and tasks stays thread-safe until the end, and `disable()` must not leave behind what such code could still add. `ScoreboardModule` is the example: a join handled on a player's thread while the module is disabled could add a board after `disable()` has removed them all, so the module keeps a `running` flag, and whichever of the two comes last removes that board.
+So the state a module shares with its events and tasks stays thread-safe until the end, and `disable()` must not leave behind what such code could still add. The scoreboard is the example: a join handled on a player's thread while the module is disabled could add a board after `disable()` has removed them all, so `Scoreboards`, which holds the boards, keeps a `running` flag, and whichever of the two comes last removes that board.
 
 ## A reload cut short by a shutdown
 

@@ -12,43 +12,25 @@ Folia calls an event on the thread of the region that owns what the event is abo
 
 ## A module with a listener
 
-A listener is a module that registers itself when it starts and lets go when it stops. This is the whole code (`modules/tally/TallyModule.java`):
+A feature with a listener is three small classes, laid out as every feature is (see [Laying out a feature](Architecture#laying-out-a-feature)): the domain, which keeps the counts and tells the player; the listener, which turns each event into a call on the domain; and the module, which creates both, registers the listener when it starts and lets go when it stops. This is the whole code.
+
+The domain, `modules/tally/Tally.java`:
 
 ```java
-public final class TallyModule implements Module, Listener {
+public final class Tally {
 
-    private final Plugin plugin;
     private final Schedulers schedulers;
     private final MessageService messages;
     // Events of different regions run at the same time: a concurrent map, updated atomically.
     private final Map<UUID, Integer> counts = new ConcurrentHashMap<>();
 
-    public TallyModule(Plugin plugin, Schedulers schedulers, MessageService messages) {
-        this.plugin = plugin;
+    public Tally(Schedulers schedulers, MessageService messages) {
         this.schedulers = schedulers;
         this.messages = messages;
     }
 
-    @Override
-    public String name() {
-        return "tally";
-    }
-
-    @Override
-    public void enable() {
-        plugin.getServer().getPluginManager().registerEvents(this, plugin);
-    }
-
-    @Override
-    public void disable() {
-        HandlerList.unregisterAll(this);
-        counts.clear();
-    }
-
-    // MONITOR: this only observes. ignoreCancelled: a break another plugin cancelled does not count.
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onBreak(BlockBreakEvent event) {
-        Player player = event.getPlayer();
+    /** Counts a block the player broke, and tells them their total. */
+    public void broke(Player player) {
         int total = counts.merge(player.getUniqueId(), 1, Integer::sum);
         try {
             // The event runs on the region that owns the block. The player is talked to from the
@@ -60,23 +42,85 @@ public final class TallyModule implements Module, Listener {
         }
     }
 
+    /** Forgets a player who left. */
+    public void forget(UUID id) {
+        counts.remove(id);
+    }
+
+    void clear() {
+        counts.clear();
+    }
+}
+```
+
+The listener, `modules/tally/listener/TallyListener.java`:
+
+```java
+public final class TallyListener implements Listener {
+
+    private final Tally tally;
+
+    public TallyListener(Tally tally) {
+        this.tally = tally;
+    }
+
+    // MONITOR: this only observes. ignoreCancelled: a break another plugin cancelled does not count.
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBreak(BlockBreakEvent event) {
+        tally.broke(event.getPlayer());
+    }
+
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        counts.remove(event.getPlayer().getUniqueId());
+        tally.forget(event.getPlayer().getUniqueId());
+    }
+}
+```
+
+The module, `modules/tally/TallyModule.java`:
+
+```java
+public final class TallyModule implements Module {
+
+    private final Plugin plugin;
+    private final Tally tally;
+    private final TallyListener listener;
+
+    public TallyModule(Plugin plugin, Schedulers schedulers, MessageService messages) {
+        this.plugin = plugin;
+        this.tally = new Tally(schedulers, messages);
+        this.listener = new TallyListener(tally);
+    }
+
+    @Override
+    public String name() {
+        return "tally";
+    }
+
+    @Override
+    public void enable() {
+        plugin.getServer().getPluginManager().registerEvents(listener, plugin);
+    }
+
+    @Override
+    public void disable() {
+        HandlerList.unregisterAll(listener);
+        tally.clear();
     }
 }
 ```
 
 Things worth noticing:
 
-- **`enable` registers, `disable` unregisters.** `HandlerList.unregisterAll(this)` is what makes the module stop listening when the plugin is disabled or the module is turned off.
+- **`enable` registers, `disable` unregisters.** `HandlerList.unregisterAll(listener)` is what makes the module stop listening when the plugin is disabled or the module is turned off.
+- **The listener only passes the event on.** What to count and what to say is the domain's, so it can be read, and tested, without an event. The listener and the domain are public, since they are in different packages, but nothing outside the feature may use them: `ArchitectureTest` checks it.
 - **The state is a `ConcurrentHashMap` of immutable values**, updated with `merge`, which is atomic per key. A plain `HashMap` here would corrupt itself under parallel events, and `counts.put(id, counts.get(id) + 1)` would lose updates: read and write in one atomic operation.
 - **The state is removed when the player quits**, or the map would grow with every player who ever joined.
 - **`executeOrRun` on the player's scheduler** runs the message at once when the handler already is on the player's region, and schedules it otherwise. `EntityRetiredException` means the player left before it could run: see [Folia for Bukkit developers](Folia-for-Bukkit-developers).
 - **The text is a message key**, `tally.broken`, not a string: add it to `messages.yml` (see [Messages](Messages)).
 - **No player text is ever parsed as MiniMessage**: `Placeholder.unparsed` for values.
 
-The imports of the module are the ones the code names: `dev.foliate.core.message.MessageService`, `dev.foliate.core.module.Module`, `dev.foliate.core.scheduler.EntityRetiredException` and `Schedulers`, `net.kyori.adventure.text.minimessage.tag.resolver.Placeholder`, and from Bukkit `Player`, `EventHandler`, `EventPriority`, `HandlerList`, `Listener`, `BlockBreakEvent`, `PlayerQuitEvent` and `Plugin`. The package needs a `package-info.java` with `@NullMarked` like every package (a test checks it).
+The imports are the ones the code names. `Tally`: `dev.foliate.core.message.MessageService`, `dev.foliate.core.scheduler.EntityRetiredException` and `Schedulers`, `net.kyori.adventure.text.minimessage.tag.resolver.Placeholder`, Bukkit's `Player`, and `Map`, `UUID` and `ConcurrentHashMap`. `TallyListener`: `dev.foliate.modules.tally.Tally`, and from Bukkit `EventHandler`, `EventPriority`, `Listener`, `BlockBreakEvent` and `PlayerQuitEvent`. `TallyModule`: `dev.foliate.core.module.Module`, `MessageService`, `Schedulers`, `dev.foliate.modules.tally.listener.TallyListener`, and from Bukkit `HandlerList` and `Plugin`. Each of the two packages needs a `package-info.java` with `@NullMarked` like every package (a test checks it).
 
 ## Register it
 

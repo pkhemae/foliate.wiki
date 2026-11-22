@@ -83,7 +83,7 @@ void pingAnswersToWhoMayUseIt() throws Exception {
 - **A command with an argument** is `dispatcher.execute("foliate pay Sam 4", source)`; suggestions are `dispatcher.getCompletionSuggestions(dispatcher.parse("foliate pay S", source)).get()`.
 - Messages come out as raw keys when `messages.enable()` was not called. `directory` is a `@TempDir Path` of the test class.
 
-The test sits next to its subcommand, in the same package: `ProfileCommandTest` (in `modules/profile`) has more than a dozen of these, `AdministrationCommandsTest` covers `info` and `reload`, and `core.command.RootCommandTest` covers how the command is assembled.
+The test sits next to its subcommand, in the same package: `ProfileCommandTest` (in `modules/profile/command`) has more than a dozen of these, `AdministrationCommandsTest` covers `info` and `reload`, and `core.command.RootCommandTest` covers how the command is assembled.
 
 ### When a test fails after you added something
 
@@ -173,8 +173,8 @@ A module's check is a class that implements `PlayerCheck`: `problemWith(player, 
 
 `ScoreboardCheck` is the shortest example. Yours takes three steps:
 
-1. **In the module, a package-private accessor** for what the check needs, such as `ScoreboardModule#hasBoard(UUID)`. It stays out of the module's public API.
-2. **The check, in the module's package but in `src/serverTest/java`**, for instance `src/serverTest/java/dev/foliate/modules/tally/TallyCheck.java`. Being in the same package is what lets it call the accessor; being in this source set keeps it out of the plugin jar. Do not give it a `package-info.java`: the module's covers the package, and a second would be a duplicate entry in the jar (`ArchitectureTest` and `serverTestJar` both refuse it). A package that exists only in `src/serverTest` needs its own, with `@NullMarked`, like any other.
+1. **In the module, a package-private accessor** for what the check needs, such as `ScoreboardModule#hasBoard(UUID)`, which asks `Scoreboards`. It stays out of the module's public API. It goes on the module, in the feature's own package, where the check lives too, rather than on a class of its `command`, `listener` or `storage` package (see [Laying out a feature](Architecture#laying-out-a-feature)).
+2. **The check, `<Feature>Check`, in the module's package but in `src/serverTest/java`**, for instance `src/serverTest/java/dev/foliate/modules/tally/TallyCheck.java`. Being in the same package is what lets it call the accessor; being in this source set keeps it out of the plugin jar. Do not give it a `package-info.java`: the module's covers the package, and a second would be a duplicate entry in the jar (`ArchitectureTest` and `serverTestJar` both refuse it). A package that exists only in `src/serverTest` needs its own, with `@NullMarked`, like any other.
 3. **Register it by hand** in `ServerTestPlugin#checks`, which creates one check per enabled module of that type:
 
    ```java

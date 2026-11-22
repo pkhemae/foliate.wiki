@@ -46,7 +46,7 @@ Delays are given as a `Duration` and become whole ticks (rounded down, never les
 ```java
 private static final Duration PERIOD = Duration.ofSeconds(30);
 
-private void start(Player player) {
+public void start(Player player) {
     TaskHandle timer = schedulers.entity(player)
             .runTimer(PERIOD, PERIOD, () -> messages.send(player, "ticker.tick"));
     if (timer.isCancelled()) {
@@ -59,16 +59,15 @@ private void start(Player player) {
     }
 }
 
-@EventHandler
-public void onQuit(PlayerQuitEvent event) {
-    TaskHandle timer = timers.remove(event.getPlayer().getUniqueId());
+public void stop(Player player) {
+    TaskHandle timer = timers.remove(player.getUniqueId());
     if (timer != null) {
         timer.cancel();
     }
 }
 ```
 
-This is the heart of a module that registers `onJoin` (calling `start`) and `onQuit` as above, keeps `Map<UUID, TaskHandle> timers` in a `ConcurrentHashMap`, calls `start` for the players already online in `enable()` (a reload or a late start), and cancels every timer in `disable()`; `ScoreboardModule` is a complete one. To change what the timer does, change the lambda; to run something for **the server** (not per player), use a timer on `schedulers.global()` or `schedulers.async()` instead.
+This is the heart of a feature's domain class, which keeps `Map<UUID, TaskHandle> timers` in a `ConcurrentHashMap`. Its listener, in the feature's `listener` package, calls `start` from `onJoin` and `stop` from `onQuit`; its module calls `start` for the players already online in `enable()` (a reload or a late start), and has every timer cancelled in `disable()` (see [Laying out a feature](Architecture#laying-out-a-feature)). The scoreboard is a complete one: `Scoreboards` keeps the timers, `ScoreboardListener` calls its `show` and `hide`, and `ScoreboardModule` starts and stops it. To change what the timer does, change the lambda; to run something for **the server** (not per player), use a timer on `schedulers.global()` or `schedulers.async()` instead.
 
 The message `ticker.tick` is a key like any other: add it to `messages.yml`. Two traps. A timer runs until it is cancelled: cancel yours in `disable()` (cancelling needs no scheduler). `onDisable` cancels the plugin's timers when the plugin stops, but `disable()` is also what undoes a module that failed halfway through `enable()` while the plugin runs on. And in unit tests MockBukkit's own scheduler cannot cancel a task, so test timers with `ManualSchedulers`, and do not load the real plugin in a test of something else when it starts timers of its own (see [Testing](Testing)).
 
