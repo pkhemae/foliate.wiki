@@ -82,6 +82,21 @@ register("foliate.command.ping") {
 
 Nothing else changes: who sees `/foliate` follows from the subcommands' own permissions, which `RootCommand` enforces on top of anything `build` requires. Two subcommands with the same name, or one whose `build` adds no handler, are refused at startup.
 
+### The command typed alone
+
+Typed alone, `/foliate` is incomplete, as any command of the game without its argument. A feature can give it something to do, as a plugin named after its feature would want `/fly` alone to turn flight on: its module returns a subcommand from `bareCommand()`, next to `subcommands()`.
+
+```java
+@Override
+public @Nullable Subcommand bareCommand() {
+    return new FlyCommand(this::find, sessions, messages, schedulers);
+}
+```
+
+It is a `Subcommand` like the others, named `<Feature>Command`, in the feature's `command` package, with its own `PERMISSION`, and checked the same way: its permission, what its `build` requires, `isAvailableTo`. Its `name()` is never typed. Its `build` calls `executes` and adds nothing else: no argument, no redirect. An argument after the command alone, such as `/fly <player>`, would compete with the subcommands' words (a player named `reload`), so what takes an argument is a subcommand, `/fly toggle <player>`.
+
+Whoever may use a subcommand still sees the command. Typed alone by someone who may not run the bare command, it fails with the game's own "unknown or incomplete command", which `execute store success` and command blocks see as a failure; only their client no longer marks it incomplete while they type, since Brigadier cannot make a node runnable for some players only. One module at most gives a bare command: with two, the plugin refuses to start rather than pick one.
+
 ### Permission defaults
 
 The `default` of a node in `build.gradle.kts` decides who has it when nobody granted it:
@@ -186,7 +201,7 @@ node.executes(context -> { /* ... */ });
 // /foliate stats <player>: another player, with a permission of its own
 node.then(Commands.argument("player", StringArgumentType.word())
         .requires(source -> source.getSender().hasPermission(PERMISSION_OTHERS))
-        .suggests((context, suggestions) -> { /* the online players the sender can see */ })
+        .suggests(OnlinePlayers.suggestions(server)) // the online players the sender can see
         .executes(context -> { /* ... */ }));
 ```
 
@@ -194,7 +209,23 @@ node.then(Commands.argument("player", StringArgumentType.word())
 
 ### Other player arguments
 
-`PlayerTarget` takes a plain word, matched with `getPlayerExact`. Paper also offers native argument types such as `ArgumentTypes.player()`, which accept selectors like `@p` and complete names by themselves:
+For a player argument that is not about "yourself or another", say `/foliate pay <player> <amount>`, `core.command.OnlinePlayers` gives what `PlayerTarget` is built on: the suggestions and the lookup, both limited to the players the sender can see, so a vanished player is never given away.
+
+```java
+node.then(Commands.argument("player", StringArgumentType.word())
+        .suggests(OnlinePlayers.suggestions(server))
+        .executes(context -> {
+            CommandSender sender = context.getSource().getSender();
+            String typed = StringArgumentType.getString(context, "player");
+            Player target = OnlinePlayers.find(server, sender, typed); // null: offline, or hidden from the sender
+            // ...
+            return Command.SINGLE_SUCCESS;
+        }));
+```
+
+Answer an unknown and a hidden player with the same message. Only the list of players, their names and who may see whom are read, which is safe from the sender's region; anything of the target goes through its scheduler.
+
+`PlayerTarget` and `OnlinePlayers` take a plain word, matched with `getPlayerExact`. Paper also offers native argument types such as `ArgumentTypes.player()`, which accept selectors like `@p` and complete names by themselves:
 
 ```java
 node.then(Commands.argument("player", ArgumentTypes.player()).executes(context -> {

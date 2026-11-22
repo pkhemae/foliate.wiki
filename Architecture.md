@@ -70,7 +70,7 @@ A class's name says which feature it belongs to and what role it has:
 | the settings | `<Feature>Settings` | `ScoreboardSettings` |
 | the repository | `<Feature>Repository` | `ProfileRepository` |
 | an exception | `<Reason>Exception` | `ScoreboardUnavailableException` |
-| a subcommand | `<Word>Command`, after the word typed after `/foliate`: `/foliate speed` is `SpeedCommand`, and what `/foliate fly` does typed alone is `FlyCommand` | `ProfileCommand`, `MenuCommand` |
+| a subcommand | `<Word>Command`, after the word typed after `/foliate`: `/foliate speed` is `SpeedCommand`, and what the command does typed alone (see [Commands](Commands#the-command-typed-alone)) is `<Feature>Command`, `FlyCommand` | `ProfileCommand`, `MenuCommand` |
 | a listener | `<Topic>Listener` | `ScoreboardListener` |
 | a domain class | a noun for what it holds, never a `Manager`, `Utils` or `Helper` | `Scoreboards`, `PlayerProfile` |
 
