@@ -97,6 +97,18 @@ It is a `Subcommand` like the others, named `<Feature>Command`, in the feature's
 
 Whoever may use a subcommand still sees the command. Typed alone by someone who may not run the bare command, it fails with the game's own "unknown or incomplete command", which `execute store success` and command blocks see as a failure; only their client no longer marks it incomplete while they type, since Brigadier cannot make a node runnable for some players only. One module at most gives a bare command: with two, the plugin refuses to start rather than pick one.
 
+### When arguments are missing
+
+A subcommand typed without all its arguments, `/foliate pay` or `/foliate pay Steve` for a `pay <player> <amount>`, answers with its usage instead of the game's "unknown or incomplete command":
+
+> [Foliate] Usage: /foliate pay <player> <amount>
+
+Nothing to write for it: `RootCommand` reads the usage from the subcommand's own tree, with Brigadier's smart usage, so it never goes stale. It shows only what the sender may use (a branch whose `requires` fails is left out), optional parts in brackets (`/foliate speed <speed> [<player>]`), and one line per way to go on. When nothing that may follow is allowed, the command stays the game's error. The text is `command.usage` in `messages.yml`, given `<usage>`.
+
+The usage names the arguments as `Commands.argument` does, and so does the client while typing: in a plugin in another language, name them in it (`Commands.argument("joueur", ...)`), and give `PlayerTarget` its name too (`new PlayerTarget(server, messages, PERMISSION_OTHERS, "command.stats", "joueur")`).
+
+To add the usage, `RootCommand` copies each subcommand's tree, keeping requirements, suggestions and redirects. One limit: a node reached through a redirect *inside* a subcommand shows no usage. The usage is always written from the command's own name, however it was typed. The client no longer marks such a command incomplete while it is typed, since its node now runs.
+
 ### Permission defaults
 
 The `default` of a node in `build.gradle.kts` decides who has it when nobody granted it:
