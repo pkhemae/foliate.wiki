@@ -66,7 +66,7 @@ Everything else goes through a scheduler first, including sending a message to a
 
 ## EntityRetiredException
 
-A player can log out between the moment you schedule work for them and the moment it would run. The entity's scheduler then has nobody to run it for, and says so with `EntityRetiredException`: thrown straight away by `execute` and `executeOrRun`, and delivered to the returned future by `run` and `supply`. It is not a bug, it is the normal outcome "that player is gone": catch it where nobody-to-tell is acceptable, and handle it in the future when someone waits for the result. [Scheduling](Scheduling) has both patterns.
+A player can log out between the moment you schedule work for them and the moment it would run. The entity's scheduler then has nobody to run it for, and says so with `EntityRetiredException`: thrown straight away by `execute` and `executeOrRun`, and delivered to the returned future by `run` and `supply`. It is not a bug, it is the normal outcome "that player is gone": use `executeOrDrop`, which drops the work instead, where nobody-to-tell is acceptable, and handle it in the future when someone waits for the result. [Scheduling](Scheduling) has both patterns.
 
 ## Where to see it done
 

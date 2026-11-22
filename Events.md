@@ -32,14 +32,11 @@ public final class Tally {
     /** Counts a block the player broke, and tells them their total. */
     public void broke(Player player) {
         int total = counts.merge(player.getUniqueId(), 1, Integer::sum);
-        try {
-            // The event runs on the region that owns the block. The player is talked to from the
-            // region that owns the player, which is not always the same one.
-            schedulers.entity(player).executeOrRun(() ->
-                    messages.send(player, "tally.broken", Placeholder.unparsed("count", String.valueOf(total))));
-        } catch (EntityRetiredException gone) {
-            // The player left in the meantime: nobody to tell.
-        }
+        // The event runs on the region that owns the block. The player is talked to from the
+        // region that owns the player, which is not always the same one. Dropped when the player
+        // left in the meantime: nobody to tell.
+        schedulers.entity(player).executeOrDrop(() ->
+                messages.send(player, "tally.broken", Placeholder.unparsed("count", String.valueOf(total))));
     }
 
     /** Forgets a player who left. */
@@ -116,11 +113,11 @@ Things worth noticing:
 - **The listener only passes the event on.** What to count and what to say is the domain's, so it can be read, and tested, without an event. The listener and the domain are public, since they are in different packages, but nothing outside the feature may use them: `ArchitectureTest` checks it.
 - **The state is a `ConcurrentHashMap` of immutable values**, updated with `merge`, which is atomic per key. A plain `HashMap` here would corrupt itself under parallel events, and `counts.put(id, counts.get(id) + 1)` would lose updates: read and write in one atomic operation.
 - **The state is removed when the player quits**, or the map would grow with every player who ever joined.
-- **`executeOrRun` on the player's scheduler** runs the message at once when the handler already is on the player's region, and schedules it otherwise. `EntityRetiredException` means the player left before it could run: see [Folia for Bukkit developers](Folia-for-Bukkit-developers).
+- **`executeOrDrop` on the player's scheduler** runs the message at once when the handler already is on the player's region, and schedules it otherwise. When the player left before it could run, or the plugin is being disabled, the message is dropped: see [Scheduling](Scheduling#run-work).
 - **The text is a message key**, `tally.broken`, not a string: add it to `messages.yml` (see [Messages](Messages)).
 - **No player text is ever parsed as MiniMessage**: `Placeholder.unparsed` for values.
 
-The imports are the ones the code names. `Tally`: `dev.foliate.core.message.MessageService`, `dev.foliate.core.scheduler.EntityRetiredException` and `Schedulers`, `net.kyori.adventure.text.minimessage.tag.resolver.Placeholder`, Bukkit's `Player`, and `Map`, `UUID` and `ConcurrentHashMap`. `TallyListener`: `dev.foliate.modules.tally.Tally`, and from Bukkit `EventHandler`, `EventPriority`, `Listener`, `BlockBreakEvent` and `PlayerQuitEvent`. `TallyModule`: `dev.foliate.core.module.Module`, `MessageService`, `Schedulers`, `dev.foliate.modules.tally.listener.TallyListener`, and from Bukkit `HandlerList` and `Plugin`. Each of the two packages needs a `package-info.java` with `@NullMarked` like every package (a test checks it).
+The imports are the ones the code names. `Tally`: `dev.foliate.core.message.MessageService`, `dev.foliate.core.scheduler.Schedulers`, `net.kyori.adventure.text.minimessage.tag.resolver.Placeholder`, Bukkit's `Player`, and `Map`, `UUID` and `ConcurrentHashMap`. `TallyListener`: `dev.foliate.modules.tally.Tally`, and from Bukkit `EventHandler`, `EventPriority`, `Listener`, `BlockBreakEvent` and `PlayerQuitEvent`. `TallyModule`: `dev.foliate.core.module.Module`, `MessageService`, `Schedulers`, `dev.foliate.modules.tally.listener.TallyListener`, and from Bukkit `HandlerList` and `Plugin`. Each of the two packages needs a `package-info.java` with `@NullMarked` like every package (a test checks it).
 
 ## Register it
 
@@ -195,7 +192,7 @@ A few details of this test:
 
 - `MockBukkit.createMockPlugin()` is the `Plugin` the module registers its listener with. The listener is real: `callEvent` reaches it.
 - The messages need a `messages.yml`: the test writes its own in the plugin folder it gives `MessageService`, so that it does not depend on the plugin's texts (a key the file lacks falls back to the built-in text).
-- `schedulers.tick(1)` runs what `executeOrRun` scheduled: `ManualSchedulers` never runs a task by itself. To check *which* context the module chose, assert on `schedulers.contextsUsed()`.
+- `schedulers.tick(1)` runs what `executeOrDrop` scheduled: `ManualSchedulers` never runs a task by itself. To check *which* context the module chose, assert on `schedulers.contextsUsed()`.
 - Do not load the real plugin (`MockBukkit.load(FoliatePlugin.class)`) in a test that adds players, unless you want every module of the plugin to react to them. The command tests read the permissions from `plugin.yml` instead; see "Testing a command" in [Testing](Testing).
 
 The test's imports, apart from JUnit and MockBukkit's `MockBukkit`, `ServerMock` and `PlayerMock`: `java.nio.file.Files` and `Path`, `dev.foliate.core.message.MessageService`, `dev.foliate.core.scheduler.ManualSchedulers` (it is in the test sources), `org.slf4j.helpers.NOPLogger`, from Bukkit `Plugin`, `Block`, `Material` and `BlockBreakEvent`, and Adventure's `Component` and `PlainTextComponentSerializer`.

@@ -397,6 +397,15 @@ public OptionalInt add(UUID id, int amount) {
 
 Then `FoliatePlugin` hands the module to the command through that interface. Do not write `find` then `put`: another thread can change the profile in between, and that change is lost. The function runs under a lock and may be called while others wait: keep it quick, and do not block or call other modules in it.
 
+**A value that changes too often to be saved each time**, such as a countdown that ticks every second, changes with `PlayerStore#updateCached` instead: the same function under the same lock, but only the cache changes. The next `update`, the quit and the shutdown all save the cached value, so nothing is lost but on a crash; to bound that loss, save now and then with `update(id, UnaryOperator.identity())`, from a timer every minute say.
+
+```java
+// every second, on the player's timer
+store.updateCached(id, data -> data.withRemaining(Math.max(0, data.remaining() - 1)));
+// every 60 seconds
+store.update(id, UnaryOperator.identity());
+```
+
 ### Limits to know
 
 - **A crash loses what was not saved yet.** Saves are written behind: a change is in the cache at once and in the database a moment later. `disable()` flushes them, so a normal stop loses nothing while the database answers; a killed process loses the last few moments.

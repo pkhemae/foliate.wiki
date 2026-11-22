@@ -22,9 +22,9 @@ Everything the plugin schedules goes through `Schedulers`, and `BukkitScheduler`
 
 `executeOrRun` runs the work immediately when the caller already owns the context, and schedules it otherwise.
 
-Which one: to **tell** someone something, use `execute` (or `executeOrRun`) and catch `EntityRetiredException`; to **know** that the work happened, use `run` and handle the failure of the future.
+In an entity context, `execute` and `executeOrRun` throw `EntityRetiredException` straight away when the entity is already gone, rather than dropping the work silently; once the plugin is disabled, the server refuses global and async tasks with `IllegalPluginAccessException`.
 
-In an entity context, `execute` and `executeOrRun` throw `EntityRetiredException` straight away when the entity is already gone, rather than dropping the work silently: catch it where "nobody to tell" is an acceptable outcome.
+Which one: to **tell** someone something, use `executeOrDrop`. It is `executeOrRun` for work that has no point once there is nobody to do it for: when the entity is gone or the plugin is disabled, it drops the task and returns `false` instead of throwing, and any other failure still throws. `true` only means the task ran or was accepted: Folia still skips an accepted task if the entity goes, or the plugin is disabled, before it runs. To **know** that the work happened, use `run` and handle the failure of the future.
 
 If you chain on `run` or `supply`, handle the failure: otherwise it vanishes, and whoever waits for a reply waits forever. When the entity a task was bound to is gone, the future fails with `EntityRetiredException` (the cause of a `CompletionException` in chained stages) instead of hanging.
 
@@ -124,11 +124,8 @@ In these snippets `cause(error)` unwraps a `CompletionException` to the exceptio
 `schedulers.sender(sender)` is the context a sender expects replies on: its own region for a player, the global region for the console.
 
 ```java
-try {
-    schedulers.sender(sender).executeOrRun(() -> messages.send(sender, key));
-} catch (EntityRetiredException gone) {
-    // the sender logged out meanwhile: nobody to tell
-}
+// dropped when the sender logged out meanwhile, or the plugin is stopping: nobody to tell
+schedulers.sender(sender).executeOrDrop(() -> messages.send(sender, key));
 ```
 
 ## State your modules share
