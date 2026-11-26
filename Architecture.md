@@ -47,14 +47,16 @@ modules/elytra/
 ├── ElytraModule.java        the entry point: wiring only
 ├── ElytraSettings.java      its section of config.yml, when it has one
 ├── ElytraPlaceholders.java  its placeholders, when it has some
-├── Kit.java, Restorations.java   the classes the whole feature shares
+├── Kit.java, Restorations.java, Workshop.java   what the whole feature shares, or ties its concepts together
 ├── command/                 roles: one class per subcommand…
 ├── listener/                       …per listener…
 ├── storage/                        …and per repository
-├── course/                  concepts: Course, Ring, RingBlocks, Workshop
+├── course/                  concepts: Course, Courses, Ring, RingBlocks
 ├── editor/                            Editors, Tool
 └── race/                              ElytraGame, Race, Racer, Records
 ```
+
+A class that uses several concepts sits above them, in the feature's own package. `Workshop` edits courses, but checks the race and the edit mode first: in `course`, it would make `course` and `editor` use each other in a circle, which the test refuses.
 
 - **The feature's own package** holds the entry point, the settings, the placeholders, and what the whole feature shares. The entry point builds the feature, follows `enable`, `reload` and `disable`, offers the subcommands and lists the `MIGRATIONS`, and holds no logic. The scoreboard is the example: `ScoreboardModule` only wires, and the boards (showing, hiding, drawing, the `running` flag) are `Scoreboards`.
 - **Roles** are `command`, `listener` and `storage`, and only those, each made when it gets a class:
