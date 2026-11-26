@@ -40,24 +40,39 @@ A feature is therefore a package (its `command`, `listener` and `storage` packag
 
 ## Laying out a feature
 
-A feature is a module (`modules/<feature>`) or a hook (`hooks/<plugin>`). Whatever its size, every feature is laid out the same way, so that someone who has read one knows where to look in all the others:
+A feature is a module (`modules/<feature>`) or a hook (`hooks/<plugin>`). Whatever its size, every feature is laid out the same way, and grows the same way, so that someone who has read one knows where to look in all the others. It grows by the parts of its domain, as plugins that stay tidy over the years do, never by kinds of code:
 
 ```
-modules/fly/
-├── FlyModule.java      the entry point: wiring only
-├── FlySettings.java    its section of config.yml, when it has one
-├── FlySessions.java    the domain: what the feature holds and does
-├── command/            FlyCommand, SpeedCommand: one class per subcommand
-├── listener/           FlyListener
-└── storage/            FlyRepository, and what only the SQL needs
+modules/elytra/
+├── ElytraModule.java        the entry point: wiring only
+├── ElytraSettings.java      its section of config.yml, when it has one
+├── ElytraPlaceholders.java  its placeholders, when it has some
+├── Kit.java, Restorations.java   the classes the whole feature shares
+├── command/                 roles: one class per subcommand…
+├── listener/                       …per listener…
+├── storage/                        …and per repository
+├── course/                  concepts: Course, Ring, RingBlocks, Workshop
+├── editor/                            Editors, Tool
+└── race/                              ElytraGame, Race, Racer, Records
 ```
 
-- **The feature's own package** holds the entry point, the settings and the domain. The entry point builds the feature, follows `enable`, `reload` and `disable`, offers the subcommands and lists the `MIGRATIONS`, and holds no logic. The domain is what the feature keeps and does: its state, its rules, its records, its exceptions. The scoreboard is the example: `ScoreboardModule` only wires, and the boards (showing, hiding, drawing, the `running` flag) are `Scoreboards`.
-- **`command/`** holds the subcommands, one class each (see [Commands](Commands)).
-- **`listener/`** holds the listeners. A listener turns an event into a call on the domain and does nothing else: `ScoreboardListener` calls `Scoreboards#show` on a join and `Scoreboards#hide` on a quit.
-- **`storage/`** holds the repository, and whatever only the SQL needs (see [Storage and player data](Storage-and-player-data)).
+- **The feature's own package** holds the entry point, the settings, the placeholders, and what the whole feature shares. The entry point builds the feature, follows `enable`, `reload` and `disable`, offers the subcommands and lists the `MIGRATIONS`, and holds no logic. The scoreboard is the example: `ScoreboardModule` only wires, and the boards (showing, hiding, drawing, the `running` flag) are `Scoreboards`.
+- **Roles** are `command`, `listener` and `storage`, and only those, each made when it gets a class:
+  - `command/` holds the subcommands, one class each (see [Commands](Commands));
+  - `listener/` holds the listeners. A listener turns an event into a call on the domain and does nothing else: `ScoreboardListener` calls `Scoreboards#show` on a join and `Scoreboards#hide` on a quit;
+  - `storage/` holds the repositories, and whatever only the SQL needs (see [Storage and player data](Storage-and-player-data)).
 
-There is no other subpackage, and each of these three is made only when it gets a class: the scoreboard has no `command/`, the profile no `listener/`. There is no `util/`, `model/` or `service/` either. A record, a settings class or an exception stays in the feature's own package. A helper that knows nothing of the feature, such as finding a player by name or running work on a player's thread, belongs in `core`, where it is written once for every feature. A feature too large for one package is two features, which talk through `contracts`.
+  Every subcommand of the feature is in `command/`, whichever part of the feature it serves, and so on.
+- **Concepts** are the other subpackages, each named after a part of the domain: the courses of a race, its edit mode, the race itself, the round of a game, the buttons of a menu.
+  - **When to make one:** when the feature's own package would pass 10 classes, or as soon as a few classes clearly make one part.
+  - **Its name:** one lowercase noun, singular: `course`, `editor`, `race`, `round`, `session`, `button`. It is never a kind of code: no `util`, `helper`, `manager`, `model`, `data`, `service`, `impl`, `common`, `shared`, `config`, `repository`… The test lists them all.
+  - **What it holds:** a value and the code that works on it, side by side. Not records in one package and their logic in another.
+
+Three rules keep the tree readable:
+
+- **One level.** Nothing goes below a role or a concept. A concept past 15 classes is two concepts; a feature that needs a deeper tree is two features, which talk through `contracts`.
+- **Concepts are layered.** When `race` uses `course`, `course` does not use `race`, directly or through another concept. The feature's own package and its roles may use any concept; a concept may use the feature's own package and `storage`, never its commands or listeners.
+- **Shared code is never copied.** What two features share goes in `core` if it knows nothing of either: finding a player by name, running work on a player's thread, `RefusedException` to refuse with a message. It goes in `contracts` if one feature offers it to the other.
 
 ### Names
 
@@ -72,7 +87,8 @@ A class's name says which feature it belongs to and what role it has:
 | an exception | `<Reason>Exception` | `ScoreboardUnavailableException` |
 | a subcommand | `<Word>Command`, after the word typed after `/foliate`: `/foliate speed` is `SpeedCommand`, and what the command does typed alone (see [Commands](Commands#the-command-typed-alone)) is `<Feature>Command`, `FlyCommand` | `ProfileCommand`, `MenuCommand` |
 | a listener | `<Topic>Listener` | `ScoreboardListener` |
-| a domain class | a noun for what it holds, never a `Manager`, `Utils` or `Helper` | `Scoreboards`, `PlayerProfile` |
+| a domain class | a noun for what it holds, never a `Manager`, `Utils` or `Helper`; the plural for the collection of a value | `Scoreboards`, `PlayerProfile` |
+| the placeholders | `<Feature>Placeholders` | |
 
 The words typed after `/foliate` are shared by every feature, and so are the `command.<word>.` messages and the `foliate.command.<word>` permission nodes that follow them: pick a word that another feature will not want.
 
@@ -99,13 +115,15 @@ So a subcommand or a listener does not reach into the module. It receives what i
 
 It checks the layout of each feature as well:
 
-- a feature has no subpackage but `command`, `listener` and `storage`, and nothing below them;
+- a feature's subpackages are its roles (`command`, `listener`, `storage`) and its concepts, one level deep, a concept being one lowercase word that is not a kind of code;
+- the feature's own package holds 10 classes at most and a concept 15 (roles have no limit);
+- the concepts of a feature never use each other in a circle, in the bytecode or through the imports;
 - outside a feature, only the feature's own package is used;
 - nothing depends on a feature's commands and listeners but the feature's own package and classes of the same role;
 - every subcommand is named `*Command`, and a feature's subcommands live in its `command` package; a feature's listeners are named `*Listener` and live in its `listener` package;
 - every feature has exactly one entry point, a `Module` in its own package, named after the package whatever the case: `ProfileModule` for `profile`, `ZMenuHook` for `zmenu`.
 
-A new role is not created by making a folder: it is added to `ROLES` in `ArchitectureTest` on purpose, and to this page.
+A new role is not created by making a folder: it is added to `ROLES` in `ArchitectureTest` on purpose, and to this page. A name that turns out to be a kind of code rather than a part of the domain joins `NOT_CONCEPTS`.
 
 ## Why this shape
 

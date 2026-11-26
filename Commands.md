@@ -286,6 +286,26 @@ public boolean isAvailableTo(CommandSourceStack source) {
 
 That one is also hidden from the console under `/execute as`, since the console is still the sender. To let the console run a command as a player, leave `isAvailableTo` alone and check the executor in `executes`, as above.
 
+## When the feature refuses
+
+A rule of the feature, such as "a race cannot start without a course" or "a full race takes no one else", belongs to the domain, and so does its reason. The domain throws `core.message.RefusedException`, with the key of the message that says why and its arguments; the command that asked catches it and tells the sender:
+
+```java
+// in the domain
+if (racers.size() >= settings.get().maxRacers()) {
+    throw new RefusedException("elytra.race.full", Placeholder.unparsed("max", String.valueOf(max)));
+}
+
+// in the command
+try {
+    game.join(player);
+} catch (RefusedException refused) {
+    messages.send(sender, refused.messageKey(), refused.arguments());
+}
+```
+
+The rule and its message live together, and no command checks a rule the domain also checks. Write the key inline: `MessageKeysTest` checks that it is in `messages.yml`, and fails on a key held in a variable. The exception is checked and fills no stack trace: it is an answer, not a failure. A task given to a scheduler catches it inside its lambda.
+
 ## Threading
 
 A handler runs on the region of whoever typed the command, or on the global region for the console. It may only touch its own sender directly. To act on another player, a location, world state or a file, follow [Scheduling](Scheduling); `ReloadCommand` is a complete example of doing blocking work and reporting back.
