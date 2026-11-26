@@ -4,16 +4,34 @@ Foliate works with [PlaceholderAPI](https://github.com/PlaceholderAPI/Placeholde
 
 ## Expose a value
 
-Register it in the `PlaceholderRegistry`, which does not depend on any placeholder plugin. `FoliatePlugin` creates one registry, with a `Logger`, and gives it to the modules that need it. A module registers in `enable()`, keeps what `register` returns, and calls its `unregister()` in `disable()`, as `ProfileModule` does:
+Register it in the `PlaceholderRegistry`, which does not depend on any placeholder plugin. `FoliatePlugin` creates one registry, with a `Logger`, and gives it to the modules that need it. A feature's placeholders are one class, `<Feature>Placeholders`, in its `placeholder` package (`ArchitectureTest` checks the name and the place). The profile's, `modules/profile/placeholder/ProfilePlaceholders.java`, is given what it reads through its constructor, a function rather than the module, and registers its placeholders:
+
+```java
+public final class ProfilePlaceholders {
+
+    private final Function<UUID, Optional<PlayerProfile>> profiles;
+
+    public ProfilePlaceholders(Function<UUID, Optional<PlayerProfile>> profiles) {
+        this.profiles = profiles;
+    }
+
+    /** Registers the placeholders, and gives what unregisters them. */
+    public PlaceholderRegistry.Registration register(PlaceholderRegistry registry) {
+        return registry.register("joins", player -> player == null
+                ? null
+                : profiles.apply(player.getUniqueId()).map(profile -> String.valueOf(profile.joins())).orElse(null));
+    }
+}
+```
+
+The module registers them in `enable()`, keeps what `register` returns, and calls its `unregister()` in `disable()`, as `ProfileModule` does:
 
 ```java
 private volatile PlaceholderRegistry.@Nullable Registration joinsPlaceholder;
 
 @Override
 public void enable() {
-    joinsPlaceholder = placeholders.register("joins", player -> player == null
-            ? null
-            : find(player.getUniqueId()).map(profile -> String.valueOf(profile.joins())).orElse(null));
+    joinsPlaceholder = new ProfilePlaceholders(this::find).register(placeholders);
 }
 
 @Override

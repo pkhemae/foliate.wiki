@@ -57,7 +57,7 @@ After the rename, in your repository:
 
 ## Remove a feature
 
-A feature is its package (its `command`, `listener` and `storage` packages included), the tests of that package, its line in `FoliatePlugin`, its check in `src/serverTest` with its line in `ServerTestPlugin`, and what refers to it. The layering makes the first three easy (`ArchitectureTest` checks nothing in `src/main` depends on a feature but the plugin class). The server test is outside that rule and does depend on features, but a check left behind does not compile, so `./gradlew build` fails in `compileServerTestJava` and names it. **What refers to it is spread over many files**, and nothing tells you when one is left: `-Werror` catches dead code that does not compile, not a stale line in `config-reference.yml` or a CI job for a class that is gone.
+A feature is its package (every package below it included: its roles, such as `command` and `config`, and its concepts), the tests of those packages, its line in `FoliatePlugin`, its check in `src/serverTest` with its line in `ServerTestPlugin`, and what refers to it. The layering makes the first three easy (`ArchitectureTest` checks nothing in `src/main` depends on a feature but the plugin class). The server test is outside that rule and does depend on features, but a check left behind does not compile, so `./gradlew build` fails in `compileServerTestJava` and names it. **What refers to it is spread over many files**, and nothing tells you when one is left: `-Werror` catches dead code that does not compile, not a stale line in `config-reference.yml` or a CI job for a class that is gone.
 
 So each feature below is a checklist, in four parts, followed by the same last step for all: **build, smoke-test, and grep**. `expectedModules` in `build.gradle.kts` is the list of modules the smoke test insists on finding enabled: a removed module left in it makes the smoke test fail, which is the reminder.
 
@@ -65,7 +65,7 @@ Remove them one at a time, and run `./gradlew build` after each. The quickest ch
 
 ### The scoreboard
 
-**Delete**: `modules/scoreboard/`, `src/test/java/…/modules/scoreboard/` and `src/serverTest/java/…/modules/scoreboard/` (`ScoreboardCheck`).
+**Delete**: `modules/scoreboard/` (its `board/`, `config/` and `listener/` with it), `src/test/java/…/modules/scoreboard/` and `src/serverTest/java/…/modules/scoreboard/` (`ScoreboardCheck`).
 
 **Edit**
 - `FoliatePlugin`: the import and the `modules.register(new ScoreboardModule(...))` line.
@@ -87,7 +87,7 @@ Remove them one at a time, and run `./gradlew build` after each. The quickest ch
 **Edit**
 - `FoliatePlugin`: the import and the `hook(modules, PlaceholderApiHook.PLUGIN_NAME, ...)` line.
 - `build.gradle.kts`: `compileOnly(libs.placeholderapi)`, `testImplementation(libs.placeholderapi)`, its repository (`repo.helpch.at`), `"PlaceholderAPI"` in `softDepend`, the `modrinth("placeholderapi", ...)` line of `testServerPlugins`, `"placeholderapi"` in `expectedModules`. `gradle/libs.versions.toml`: the version and the library. `renovate.json`: `me.clip:placeholderapi` in the optional plugin APIs rule (when a Renovate rule has no package left, delete the whole rule).
-- **If you kept the scoreboard**: its text mentions `<papi:...>` tags that only work with PlaceholderAPI: `ScoreboardSettings` (its comment) and `config-reference.yml`.
+- **If you kept the scoreboard**: its text mentions `<papi:...>` tags that only work with PlaceholderAPI: `ScoreboardSettings` (its comment, in `modules/scoreboard/config/`) and `config-reference.yml`.
 
 **Left behind**: `core/placeholder/` (`PlaceholderRegistry`) is still used twice: `ProfileModule` registers `%foliate_joins%` and `FoliatePlugin` registers `version`. It is dead code once the profile is gone too (see the profile, below).
 
@@ -97,7 +97,7 @@ Remove them one at a time, and run `./gradlew build` after each. The quickest ch
 
 ### zMenu and the example menu
 
-**Delete**: `hooks/zmenu/` (its `MenuCommand` with it), `src/main/resources/inventories/`, and the tests of the hook (`ZMenuHookTest`, `MenuCommandTest`).
+**Delete**: `hooks/zmenu/` (its `MenuCommand` and its `Menus` with it), `src/main/resources/inventories/`, and the tests of the hook (`ZMenuHookTest`, `MenusTest`, `MenuCommandTest`).
 
 **Edit**
 - `FoliatePlugin`: the `ZMenuHook` import and the `hook(modules, ZMenuHook.PLUGIN_NAME, ...)` line. The subcommand went with the hook, which offered it.
@@ -123,7 +123,7 @@ Remove them one at a time, and run `./gradlew build` after each. The quickest ch
 
 The profile example needs the database; the database alone has no user in the template. Remove them together, or keep both.
 
-**Delete**: `modules/profile/` (its `ProfileCommand` with it), `src/main/resources/migrations/profile/`, the profile's check `src/serverTest/java/…/modules/profile/` (`ProfileCheck`), and the tests of the profile (`ProfileModuleTest`, `ProfileCommandTest`, `ProfileRepositoryTest`, `ProfileStorageOnMysqlTest`, `TestMysql`, …), among them the upgrade test, `DatabaseUpgradeTest` and `UpgradeSnapshotWriter`, with its snapshots in `src/test/resources/upgrade/`. If you keep the database for a module of your own, move the upgrade test there instead, as `upgrade/README.md` says. `core/player/` (`PlayerStore`) is the machinery the profile uses: keep it, with its test, `src/serverTest/java/…/core/player/PlayerStoreChecks.java` (its test uses it) and `src/test/resources/migrations/001_create_visits.sql`, if you will keep data per player of your own; delete all four with the profile otherwise. For the database: `core/storage/`, its tests and `src/test/resources/migrations/`.
+**Delete**: `modules/profile/` (its `ProfileCommand`, `PlayerProfile` and `ProfilePlaceholders` with it), `src/main/resources/migrations/profile/`, the profile's check `src/serverTest/java/…/modules/profile/` (`ProfileCheck`), and the tests of the profile (`ProfileModuleTest`, `ProfileCommandTest`, `ProfileRepositoryTest`, `ProfileStorageOnMysqlTest`, `TestMysql`, …), among them the upgrade test, `DatabaseUpgradeTest` and `UpgradeSnapshotWriter`, with its snapshots in `src/test/resources/upgrade/`. If you keep the database for a module of your own, move the upgrade test there instead, as `upgrade/README.md` says. `core/player/` (`PlayerStore`) is the machinery the profile uses: keep it, with its test, `src/serverTest/java/…/core/player/PlayerStoreChecks.java` (its test uses it) and `src/test/resources/migrations/001_create_visits.sql`, if you will keep data per player of your own; delete all four with the profile otherwise. For the database: `core/storage/`, its tests and `src/test/resources/migrations/`.
 
 **Edit**
 - `FoliatePlugin`: the imports; `MIGRATIONS` (`ProfileModule.MIGRATIONS` goes, and the constant with the database); the `Database` lines and `modules.register(database)`; the `modules.register(new ProfileModule(...))` line (the subcommand went with the module, which offered it); for the database, the `database` component of the `Parts` record and the `database` argument of `new Parts(...)`.

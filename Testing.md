@@ -173,7 +173,7 @@ A module's check is a class that implements `PlayerCheck`: `problemWith(player, 
 
 `ScoreboardCheck` is the shortest example. Yours takes three steps:
 
-1. **In the module, a package-private accessor** for what the check needs, such as `ScoreboardModule#hasBoard(UUID)`, which asks `Scoreboards`. It stays out of the module's public API. It goes on the module, in the feature's own package, where the check lives too, rather than on a class of its `command`, `listener` or `storage` package (see [Laying out a feature](Architecture#laying-out-a-feature)).
+1. **In the module, a package-private accessor** for what the check needs, such as `ScoreboardModule#hasBoard(UUID)`, which asks `Scoreboards`. It stays out of the module's public API. It goes on the module, in the feature's own package, where the check lives too, rather than on a class below it, a role or a concept such as `Scoreboards` in `board/`: the module passes the question on (see [Laying out a feature](Architecture#laying-out-a-feature)).
 2. **The check, `<Feature>Check`, in the module's package but in `src/serverTest/java`**, for instance `src/serverTest/java/dev/foliate/modules/tally/TallyCheck.java`. Being in the same package is what lets it call the accessor; being in this source set keeps it out of the plugin jar. Do not give it a `package-info.java`: the module's covers the package, and a second would be a duplicate entry in the jar (`ArchitectureTest` and `serverTestJar` both refuse it). A package that exists only in `src/serverTest` needs its own, with `@NullMarked`, like any other.
 3. **Register it by hand** in `ServerTestPlugin#checks`, which creates one check per enabled module of that type:
 

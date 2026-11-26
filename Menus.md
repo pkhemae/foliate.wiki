@@ -5,13 +5,13 @@ Menus are rendered by [zMenu](https://github.com/Maxlego08/zMenu), an optional d
 ## Add a menu
 
 1. Put its zMenu file in `src/main/resources/inventories/`, for example `shop.yml`. The format is described in the [zMenu documentation](https://docs.groupez.dev/zmenu/).
-2. Add its name to `ZMenuHook.MENUS`:
+2. Add its name to `Menus.MENUS`, in `hooks/zmenu/menu/`:
 
    ```java
    private static final List<String> MENUS = List.of("example", "shop");
    ```
 
-3. Open it:
+3. Open it with `Menus#open`, which `ZMenuHook` hands to what needs it (`MenuCommand` receives `menus::open`):
 
    ```java
    menus.open(player, "shop");
@@ -23,7 +23,7 @@ Menus are rendered by [zMenu](https://github.com/Maxlego08/zMenu), an optional d
 
 Without zMenu, or when its hook failed to enable, `/foliate menu`, which the hook offers itself (`MenuCommand`, in `hooks/zmenu/command/`), does not exist. Nothing outside the hook knows zMenu.
 
-A module that needs to open menus must not import the hook (a feature never depends on another): give it a narrow interface in `contracts/menu/` that `ZMenuHook` implements, and hand it the hook from `FoliatePlugin`, or ask the module manager once the modules are enabled (`modules.enabledOf(YourInterface.class)`). See [Architecture](Architecture). `MenuException`, what the hook throws when the menus cannot be loaded, stays in the hook.
+A module that needs to open menus must not import the hook (a feature never depends on another): give it a narrow interface in `contracts/menu/` that `ZMenuHook` implements (by passing the call on to `Menus`), and hand it the hook from `FoliatePlugin`, or ask the module manager once the modules are enabled (`modules.enabledOf(YourInterface.class)`). See [Architecture](Architecture). `MenuException`, what `Menus` throws when the menus cannot be loaded, stays in the hook, next to it in `hooks/zmenu/menu/`.
 
 ## For administrators
 

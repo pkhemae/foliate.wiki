@@ -23,7 +23,7 @@ Title and lines are MiniMessage. Available tags: `<player>`, `<online>`, and `<p
 
 ## Add a tag
 
-In `Scoreboards#draw`, add a resolver to the list:
+In `Scoreboards#draw` (`modules/scoreboard/board/`), add a resolver to the list:
 
 ```java
 Placeholder.unparsed("world", player.getWorld().getName()),
@@ -35,8 +35,8 @@ Placeholder.unparsed("world", player.getWorld().getName()),
 
 `draw` can add a tag for anything it can read, but the scoreboard may not import another feature (see [Architecture](Architecture)): the profile cache, a balance, a rank. Two ways, from the least to the most work:
 
-1. **A placeholder.** Register it from the feature that owns the value, and use it in the scoreboard's lines with `<papi:...>`: nothing in the scoreboard's code changes. `ProfileModule` does this for the number of joins (`placeholders.register("joins", ...)`), so `<papi:foliate_joins>` works in `config.yml` as it is. It needs PlaceholderAPI to be installed, since the scoreboard reaches placeholders through it.
-2. **A tag of its own.** Add a narrow interface to `contracts`, which the owning module implements, and give it to `ScoreboardModule` in its constructor, which hands it to `Scoreboards`; then add the tag in `Scoreboards#draw`:
+1. **A placeholder.** Register it from the feature that owns the value, and use it in the scoreboard's lines with `<papi:...>`: nothing in the scoreboard's code changes. The profile does this for the number of joins (`ProfilePlaceholders`, in `modules/profile/placeholder/`, registers `joins`), so `<papi:foliate_joins>` works in `config.yml` as it is. It needs PlaceholderAPI to be installed, since the scoreboard reaches placeholders through it.
+2. **A tag of its own.** Add a narrow interface to `contracts`, which the owning module implements, and give it to `ScoreboardModule` in its constructor, which hands it to `Scoreboards` (nothing below the entry point reaches back to it, so the board gets the interface, not the module); then add the tag in `Scoreboards#draw`:
 
    ```java
    // contracts/profile/JoinCounts.java

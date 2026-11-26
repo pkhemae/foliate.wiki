@@ -41,7 +41,7 @@ modules.register(new GreetingModule(messages));
 
 A module takes what it needs in its constructor (the `Plugin` to register listeners with, `Schedulers`, `MessageService`, a supplier of its settings) and never reaches for it elsewhere.
 
-The module class is the feature's entry point and only wires it: the logic goes in a domain class next to it, and the subcommands, listeners and SQL in the `command/`, `listener/` and `storage/` packages below it. Every feature follows that layout, and its names, and `ArchitectureTest` checks it: see [Laying out a feature](Architecture#laying-out-a-feature).
+The module class is the feature's entry point, alone in the feature's own package, and only wires it: the logic goes in the feature's concepts, packages named after parts of its domain (`board/` for the scoreboard), and the subcommands, listeners, placeholders, settings and SQL in the `command/`, `listener/`, `placeholder/`, `config/` and `storage/` packages below it. Every feature follows that layout, and its names, and `ArchitectureTest` checks it: see [Laying out a feature](Architecture#laying-out-a-feature).
 
 ## What do you want your module to do?
 
@@ -88,7 +88,7 @@ try {
 }
 ```
 
-`ZMenuHook#reload` is the complete version, which also makes sure that a swap starting after the reload gave up never happens. The modules after the interrupted one are not reloaded: they keep their state, are reported as failed, and the console says, as information, that the reload was stopped by the shutdown. A reload asked for once the shutdown has begun is refused, and `/foliate reload` sends no reply once the plugin is disabled.
+`Menus#reload`, in `hooks/zmenu/menu/`, is the complete version, which also makes sure that a swap starting after the reload gave up never happens. The modules after the interrupted one are not reloaded: they keep their state, are reported as failed, and the console says, as information, that the reload was stopped by the shutdown. A reload asked for once the shutdown has begun is refused, and `/foliate reload` sends no reply once the plugin is disabled.
 
 ## Required modules
 

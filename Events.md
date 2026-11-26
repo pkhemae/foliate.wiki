@@ -12,9 +12,9 @@ Folia calls an event on the thread of the region that owns what the event is abo
 
 ## A module with a listener
 
-A feature with a listener is three small classes, laid out as every feature is (see [Laying out a feature](Architecture#laying-out-a-feature)): the domain, which keeps the counts and tells the player; the listener, which turns each event into a call on the domain; and the module, which creates both, registers the listener when it starts and lets go when it stops. This is the whole code.
+A feature with a listener is three small classes, laid out as every feature is (see [Laying out a feature](Architecture#laying-out-a-feature)): the domain, which keeps the counts and tells the player; the listener, which turns each event into a call on the domain; and the module, which creates both, registers the listener when it starts and lets go when it stops. The module is alone in the feature's own package; the listener is in the `listener` role, and the domain in a concept named after what it is about, `count`. This is the whole code.
 
-The domain, `modules/tally/Tally.java`:
+The domain, `modules/tally/count/Tally.java`:
 
 ```java
 public final class Tally {
@@ -44,7 +44,8 @@ public final class Tally {
         counts.remove(id);
     }
 
-    void clear() {
+    /** Forgets everyone, when the module stops. */
+    public void clear() {
         counts.clear();
     }
 }
@@ -110,14 +111,14 @@ public final class TallyModule implements Module {
 Things worth noticing:
 
 - **`enable` registers, `disable` unregisters.** `HandlerList.unregisterAll(listener)` is what makes the module stop listening when the plugin is disabled or the module is turned off.
-- **The listener only passes the event on.** What to count and what to say is the domain's, so it can be read, and tested, without an event. The listener and the domain are public, since they are in different packages, but nothing outside the feature may use them: `ArchitectureTest` checks it.
+- **The listener only passes the event on.** What to count and what to say is the domain's, so it can be read, and tested, without an event. The listener and the domain are public, since they are in different packages, but nothing outside the feature may use them, and neither uses the module: `ArchitectureTest` checks both.
 - **The state is a `ConcurrentHashMap` of immutable values**, updated with `merge`, which is atomic per key. A plain `HashMap` here would corrupt itself under parallel events, and `counts.put(id, counts.get(id) + 1)` would lose updates: read and write in one atomic operation.
 - **The state is removed when the player quits**, or the map would grow with every player who ever joined.
 - **`executeOrDrop` on the player's scheduler** runs the message at once when the handler already is on the player's region, and schedules it otherwise. When the player left before it could run, or the plugin is being disabled, the message is dropped: see [Scheduling](Scheduling#run-work).
 - **The text is a message key**, `tally.broken`, not a string: add it to `messages.yml` (see [Messages](Messages)).
 - **No player text is ever parsed as MiniMessage**: `Placeholder.unparsed` for values.
 
-The imports are the ones the code names. `Tally`: `dev.foliate.core.message.MessageService`, `dev.foliate.core.scheduler.Schedulers`, `net.kyori.adventure.text.minimessage.tag.resolver.Placeholder`, Bukkit's `Player`, and `Map`, `UUID` and `ConcurrentHashMap`. `TallyListener`: `dev.foliate.modules.tally.Tally`, and from Bukkit `EventHandler`, `EventPriority`, `Listener`, `BlockBreakEvent` and `PlayerQuitEvent`. `TallyModule`: `dev.foliate.core.module.Module`, `MessageService`, `Schedulers`, `dev.foliate.modules.tally.listener.TallyListener`, and from Bukkit `HandlerList` and `Plugin`. Each of the two packages needs a `package-info.java` with `@NullMarked` like every package (a test checks it).
+The imports are the ones the code names. `Tally`: `dev.foliate.core.message.MessageService`, `dev.foliate.core.scheduler.Schedulers`, `net.kyori.adventure.text.minimessage.tag.resolver.Placeholder`, Bukkit's `Player`, and `Map`, `UUID` and `ConcurrentHashMap`. `TallyListener`: `dev.foliate.modules.tally.count.Tally`, and from Bukkit `EventHandler`, `EventPriority`, `Listener`, `BlockBreakEvent` and `PlayerQuitEvent`. `TallyModule`: `dev.foliate.core.module.Module`, `MessageService`, `Schedulers`, `dev.foliate.modules.tally.count.Tally`, `dev.foliate.modules.tally.listener.TallyListener`, and from Bukkit `HandlerList` and `Plugin`. Each of the three packages needs a `package-info.java` with `@NullMarked` like every package (a test checks it).
 
 ## Register it
 

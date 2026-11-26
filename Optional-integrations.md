@@ -24,7 +24,7 @@ softDepend = listOf("PlaceholderAPI", "zMenu", "LuckPerms")
 compileOnly(libs.luckperms.api)
 ```
 
-**2. Write the hook** as a `Module` that implements only your own interfaces:
+**2. Write the hook** as a `Module` that implements only your own interfaces. It is the hook's entry point, `hooks/luckperms/LuckPermsHook.java`, alone in its package like every entry point: what it does with the other plugin goes in a concept beside it, as zMenu's menus are in `hooks/zmenu/menu/` (see [Laying out a feature](Architecture#laying-out-a-feature)):
 
 ```java
 public final class LuckPermsHook implements Module {
@@ -56,9 +56,9 @@ hook(modules, LuckPermsHook.PLUGIN_NAME, () -> new LuckPermsHook());
 No class of the other plugin may be loaded when it is absent. Two things guarantee it:
 
 - the hook is created inside the supplier, which only runs when the plugin is present;
-- the hook class itself extends nothing from the other plugin. Classes that must, such as a PlaceholderAPI expansion, stay behind it and are only created in `enable()`.
+- the hook class itself extends nothing from the other plugin. Classes that must, such as a PlaceholderAPI expansion (`FoliateExpansion`, in `hooks/placeholderapi/expansion/`), stay behind it and are only created in `enable()`.
 
-Keep as little of the other plugin's state as you can: it can reload on its own. `ZMenuHook` keeps no menu object, and looks the menu up in zMenu each time it opens one, so that `/zm reload inventory` cannot leave it holding a menu zMenu has deleted. When that lookup fails, the player is told menus are unavailable (`zmenu.unavailable`) instead of getting nothing.
+Keep as little of the other plugin's state as you can: it can reload on its own. `Menus`, which holds the zMenu hook's menu logic, keeps no menu object, and looks the menu up in zMenu each time it opens one, so that `/zm reload inventory` cannot leave it holding a menu zMenu has deleted. When that lookup fails, the player is told menus are unavailable (`zmenu.unavailable`) instead of getting nothing.
 
 ## Let the rest of the plugin use it
 

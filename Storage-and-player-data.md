@@ -197,13 +197,13 @@ CREATE TABLE foliate_homes (
 );
 ```
 
-**2. The value:**
+**2. The value**, in a concept of the feature, `modules/homes/home/Home.java`, as `PlayerProfile` is in `modules/profile/player/`: the feature's own package holds its entry point alone (see [Laying out a feature](Architecture#laying-out-a-feature)). It is public, and so is `none`, since the module and the repository use them from their own packages:
 
 ```java
 public record Home(UUID id, String world, double x, double y, double z) implements PlayerData {
 
     /** The value of a player who has not set a home yet. */
-    static Home none(UUID id) {
+    public static Home none(UUID id) {
         return new Home(id, "", 0, 0, 0);
     }
 
@@ -213,7 +213,7 @@ public record Home(UUID id, String world, double x, double y, double z) implemen
 }
 ```
 
-**3. The SQL**, in the feature's `storage` package (`modules/homes/storage/HomeRepository.java`), public since the module creates it from the package above:
+**3. The SQL**, in the feature's `storage` package (`modules/homes/storage/HomeRepository.java`), public since the module creates it from the package above, and using `Home` from the concept:
 
 ```java
 public final class HomeRepository implements PlayerRepository<Home> {
@@ -272,7 +272,7 @@ public final class HomeRepository implements PlayerRepository<Home> {
 
 `SqlErrors` is in `core.storage`. On SQLite the duplicate cannot happen: one server writes, and the saves of one player are queued one after the other.
 
-**4. The module**, which owns the store and starts and stops it:
+**4. The module**, `modules/homes/HomesModule.java`, which owns the store and starts and stops it:
 
 ```java
 public final class HomesModule implements Module {
@@ -363,7 +363,7 @@ The home commands live in `modules/homes/command/` and `HomesModule` offers them
 Here a balance. Six small changes, none of them in the machinery:
 
 1. **A script**, `migrations/profile/002_add_balance.sql`: `ALTER TABLE foliate_profiles ADD COLUMN balance BIGINT NOT NULL DEFAULT 0;`, appended to `ProfileModule.MIGRATIONS` as `profile/002_add_balance.sql`.
-2. **The record**: add `long balance` to `PlayerProfile`, give it a value in `create` (`0`) and keep it in `joined` and `seen` (they copy the other fields), and add a method that makes the changed copy: `public PlayerProfile withBalance(long balance)`.
+2. **The record**: add `long balance` to `PlayerProfile` (`modules/profile/player/`), give it a value in `create` (`0`) and keep it in `joined` and `seen` (they copy the other fields), and add a method that makes the changed copy: `public PlayerProfile withBalance(long balance)`.
 3. **The SQL**, in `ProfileRepository` (`modules/profile/storage/`): the column in the `SELECT`, the `UPDATE` and the `INSERT`.
 4. **What `/foliate profile` shows**, if it should: a line in `ProfileCommand#show` (`modules/profile/command/`) and in the `command.profile.show` message of `messages.yml`.
 5. **The tests**, which build profiles with the constructor, so each call site needs the new argument: `ProfileModuleTest` (about ten calls, a `withJoins` helper and an `update` lambda), `ProfileStorageOnMysqlTest`, and `ProfileCommandTest` (its `profile(...)` helper). Let the compiler list them. **`ProfileRepositoryTest` is the one to extend**: give the new field a different value in each profile it saves and reads back. Adding a column shifts the parameter numbers of the `UPDATE` (`update.setLong(2, ...)`), and a column forgotten in the `INSERT`, the `UPDATE` or the `SELECT` fails that test and no other.

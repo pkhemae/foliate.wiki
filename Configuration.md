@@ -1,13 +1,13 @@
 # Configuration
 
-`config.yml` is one file, but each part of the plugin owns its own section: a settings class next to the code that uses it, such as `ScoreboardSettings` in `modules/scoreboard` or `StorageSettings` in `core/storage`. `PluginConfig`, next to `FoliatePlugin`, only composes these sections into the file. The file is generated from the classes, comments included, so they are the single place to edit.
+`config.yml` is one file, but each part of the plugin owns its own section: a settings class that belongs to the part that uses it, such as `ScoreboardSettings` in `modules/scoreboard/config` (a feature's settings are in its `config` package, the only one besides its entry point that the rest of the plugin may see) or `StorageSettings` in `core/storage`. `PluginConfig`, next to `FoliatePlugin`, only composes these sections into the file. The file is generated from the classes, comments included, so they are the single place to edit.
 
 ## Add a setting
 
 To a part that already has settings, add a field to its class:
 
 ```java
-// modules/scoreboard/ScoreboardSettings.java
+// modules/scoreboard/config/ScoreboardSettings.java
 @Comment("Seconds a player must wait between two uses.")
 private int cooldownSeconds = 30;
 
@@ -22,7 +22,7 @@ Fields cannot be `final` (the library sets them by reflection), so there are no 
 
 ## Add a section for a new module
 
-1. Write its settings class, annotated with `@Configuration`, with a public constructor. Give it a public `validate()` if it has rules.
+1. Write its settings class, `<Feature>Settings` in the feature's `config` package (`modules/greeting/config/GreetingSettings.java`), annotated with `@Configuration`, with a public constructor. Give it a public `validate()` if it has rules.
 2. Add a field to `PluginConfig`, its getter, and a call to `validate()` in `PluginConfig#validate`:
 
    ```java
